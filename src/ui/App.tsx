@@ -3,6 +3,7 @@ import { useRegisterSW } from 'virtual:pwa-register/react'
 import { guardarAjustes, guardarPartida, leerAjustes, leerPartidas, type Ajustes, type PartidaGuardada } from '../datos'
 import { motorDelNavegador, type Motor } from '../nucleo/motor'
 import { nuevoNivel, partidaNueva, type DatosPartida } from '../nucleo/partida'
+import { EstadoStockfish } from './EstadoStockfish'
 import { PantallaAjustes } from './PantallaAjustes'
 import { PantallaAnalisis } from './PantallaAnalisis'
 import { PantallaInicio } from './PantallaInicio'
@@ -34,7 +35,9 @@ export function App() {
     setAjustes(a)
     guardarAjustes(a).catch(() => setAviso('No se pudieron guardar los ajustes.'))
   }
-  const obtenerMotor = useCallback(() => (motor.current ??= motorDelNavegador(() => setAviso('Stockfish no pudo arrancar. Cierra la aplicación y vuelve a abrirla con internet.'))), [])
+  const obtenerMotor = useCallback(() => (motor.current ??= motorDelNavegador()), [])
+  // Arranca desde el inicio para que esté listo al empezar la partida.
+  useEffect(() => void obtenerMotor(), [obtenerMotor])
 
   const alGuardar = useCallback((id: string, d: DatosPartida) => {
     guardarPartida(id, d).catch(() => setAviso('No se pudo guardar la partida. Puede faltar espacio en el dispositivo.'))
@@ -58,6 +61,7 @@ export function App() {
 
   return (
     <div className="app" data-tema={ajustes.tema}>
+      <EstadoStockfish motor={obtenerMotor()} />
       {aviso && <p className="aviso" role="alert">{aviso} <button type="button" onClick={() => setAviso(null)}>Cerrar</button></p>}
       {pantalla.tipo === 'inicio' && (
         <PantallaInicio
@@ -86,7 +90,7 @@ export function App() {
         />
       )}
       {pantalla.tipo === 'ajustes' && (
-        <PantallaAjustes ajustes={ajustes} cambiar={cambiar} alSalir={volver} alRestaurar={recargar} />
+        <PantallaAjustes motor={obtenerMotor()} ajustes={ajustes} cambiar={cambiar} alSalir={volver} alRestaurar={recargar} />
       )}
     </div>
   )

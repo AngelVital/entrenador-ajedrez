@@ -19,7 +19,9 @@ interface Props {
 }
 
 export function PantallaPartida({ partida, obtenerMotor, ajustes, cambiar, alGuardar, alSalir, alTerminar }: Props) {
-  const [juego] = useState(() => new Partida(obtenerMotor(), partida.datos, { alGuardar: (d) => alGuardar(partida.id, d) }))
+  const motor = obtenerMotor()
+  const estado = useSyncExternalStore(motor.suscribir, motor.leer)
+  const [juego] = useState(() => new Partida(motor, partida.datos, { alGuardar: (d) => alGuardar(partida.id, d) }))
   const vista = useSyncExternalStore(juego.suscribir, juego.leer)
   const [confirma, setConfirma] = useState(false)
   const menu = useRef<HTMLDialogElement>(null)
@@ -29,6 +31,13 @@ export function PantallaPartida({ partida, obtenerMotor, ajustes, cambiar, alGua
   }, [juego])
 
   const { datos, fase, pausa, pista } = vista
+  const [tarda, setTarda] = useState(false)
+  useEffect(() => {
+    setTarda(false)
+    if (fase !== 'revisando') return
+    const t = setTimeout(() => setTarda(true), 4000)
+    return () => clearTimeout(t)
+  }, [fase])
   const jugadas = useMemo(() => secuencia(INICIAL, datos.jugadas).slice(1), [datos.jugadas])
   const tira = useRef<HTMLOListElement>(null)
   useEffect(() => { tira.current?.scrollTo({ left: tira.current.scrollWidth }) }, [jugadas])
@@ -56,7 +65,7 @@ export function PantallaPartida({ partida, obtenerMotor, ajustes, cambiar, alGua
         />
         <div className="lado">
           <ol className="tira" ref={tira} hidden={fase === 'pausa'} aria-label="Jugadas">{jugadas.map((j, i) => <li key={i}>{j.texto}</li>)}</ol>
-          <div className={`maestro ${fase === 'pausa' ? 'alerta' : ''}`} aria-live="polite"><Mensaje vista={vista} /></div>
+          <div className={`maestro ${fase === 'pausa' ? 'alerta' : ''}`} aria-live="polite"><Mensaje vista={vista} arrancando={estado.fase === 'arrancando'} /></div>
           <div className="acciones">
             {fase === 'pausa' && pausa && !pausa.agotada && (
               <>
@@ -78,7 +87,8 @@ export function PantallaPartida({ partida, obtenerMotor, ajustes, cambiar, alGua
             {fase === 'fin' && (
               <button type="button" className="principal" onClick={() => alTerminar({ ...partida, datos })}>Ver el resumen</button>
             )}
-            {fase === 'fallo' && <button type="button" className="principal" onClick={() => location.reload()}>Volver a abrir</button>}
+            {fase === 'fallo' && <button type="button" className="principal" onClick={() => juego.reintentar()}>Reintentar</button>}
+            {fase === 'revisando' && tarda && <button type="button" onClick={() => void juego.saltarRevision()}>Seguir sin revisar</button>}
           </div>
         </div>
       </main>
@@ -110,9 +120,9 @@ export function PantallaPartida({ partida, obtenerMotor, ajustes, cambiar, alGua
 
 const SIN_PALABRAS = 'No tengo una explicación en palabras. Mira la jugada en el tablero.'
 
-function Mensaje({ vista: { fase, datos, pausa, pista, comentarioTuyo, comentarioRival } }: { vista: Vista }) {
+function Mensaje({ vista: { fase, datos, pausa, pista, comentarioTuyo, comentarioRival }, arrancando }: { vista: Vista; arrancando: boolean }) {
   if (fase === 'fin') return <p><b>{resultadoLargo(datos.resultado!)}.</b></p>
-  if (fase === 'fallo') return <p><b>Stockfish dejó de responder.</b> La partida está guardada. Vuelve a abrirla para seguir.</p>
+  if (fase === 'fallo') return <p><b>Stockfish dejó de responder.</b> La partida está guardada.</p>
   if (fase === 'pausa' && pausa) {
     if (pausa.agotada)
       return <p><b>{enEspanol(pausa.san)} también es un error grave.</b> {pausa.motivo?.texto ?? SIN_PALABRAS} La flecha azul marca la mejor jugada.</p>
@@ -123,6 +133,7 @@ function Mensaje({ vista: { fase, datos, pausa, pista, comentarioTuyo, comentari
   if (pista) return <p><b>Pista {pista.paso} de 3.</b> {pista.texto}</p>
   if (comentarioTuyo || comentarioRival)
     return <>{comentarioTuyo && <p>{comentarioTuyo}</p>}{comentarioRival && <p>{comentarioRival}</p>}</>
+  if (arrancando && (fase === 'revisando' || fase === 'rival')) return <p className="tenue">Stockfish está arrancando. La primera vez puede tardar unos segundos.</p>
   if (fase === 'revisando') return <p className="tenue">El maestro revisa tu jugada…</p>
   if (fase === 'rival') return <p className="tenue">El rival está pensando…</p>
   return <p className="tenue">Te toca, con {datos.color === 'w' ? 'blancas' : 'negras'}.</p>

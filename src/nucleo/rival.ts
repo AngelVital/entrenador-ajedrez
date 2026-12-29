@@ -105,6 +105,6 @@ export async function jugadaDelRival(
   }
   const legales = juego.moves({ verbose: true })
   if (legales.length === 1) return legales[0].lan
-  const lineas = await motor.analizar(juego.fen(), { nodos: 80_000, lineas: legales.length })
+  const lineas = await motor.analizar(juego.fen(), { nodos: 80_000, lineas: legales.length, ms: 1500 })
   return lineas.length ? elegir(juego, lineas, nivel, azar) : legales[0].lan
 }

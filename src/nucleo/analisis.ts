@@ -51,17 +51,19 @@ export async function analizarPartida(
   cancelado: () => boolean,
 ): Promise<PosicionAnalizada[] | null> {
   const { fens, final } = recorrer(jugadas)
+  // iOS puede cerrar Stockfish a mitad del análisis: se intenta una vez más antes de rendirse.
+  const medir = (fen: string, nodos: number) => motor.analizar(fen, { nodos }).catch(() => motor.analizar(fen, { nodos }))
   let hechas = previas.slice(0, fens.length)
   while (hechas.length < fens.length) {
     const i = hechas.length
     let actual: Linea
     if (i === fens.length - 1 && final) actual = { cp: final === 'mate' ? -10000 : 0, mate: final === 'mate' ? 0 : null, pv: [] }
-    else [actual] = await motor.analizar(fens[i], { nodos: NODOS })
+    else [actual] = await medir(fens[i], NODOS)
     if (cancelado()) return null
     // Un posible error grave se confirma con más cálculo en las dos posiciones.
     if (i > 0 && perder(hechas[i - 1], actual, jugadas[i - 1]) >= ERROR_GRAVE - 5) {
-      const [antes] = await motor.analizar(fens[i - 1], { nodos: NODOS_CONFIRMAR })
-      if (actual.pv.length) [actual] = await motor.analizar(fens[i], { nodos: NODOS_CONFIRMAR })
+      const [antes] = await medir(fens[i - 1], NODOS_CONFIRMAR)
+      if (actual.pv.length) [actual] = await medir(fens[i], NODOS_CONFIRMAR)
       if (cancelado()) return null
       hechas = [...hechas.slice(0, -1), recortar(antes)]
     }

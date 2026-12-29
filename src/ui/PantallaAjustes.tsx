@@ -1,15 +1,18 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 import { crearCopia, restaurarCopia, type Ajustes } from '../datos'
+import type { Motor } from '../nucleo/motor'
 import { Cabecera } from './controles'
 import { ElegirTema } from './ElegirTema'
 import { Tablero } from './Tablero'
 
+const segundos = new Intl.NumberFormat('es', { maximumFractionDigits: 1 })
 const EJEMPLO = 'r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4'
 
-export function PantallaAjustes({ ajustes, cambiar, alSalir, alRestaurar }: {
-  ajustes: Ajustes; cambiar: (c: Partial<Ajustes>) => void; alSalir: () => void; alRestaurar: () => Promise<void>
+export function PantallaAjustes({ motor, ajustes, cambiar, alSalir, alRestaurar }: {
+  motor: Motor; ajustes: Ajustes; cambiar: (c: Partial<Ajustes>) => void; alSalir: () => void; alRestaurar: () => Promise<void>
 }) {
   const [mensaje, setMensaje] = useState('')
+  const estado = useSyncExternalStore(motor.suscribir, motor.leer)
   const archivo = useRef<HTMLInputElement>(null)
 
   const guardar = async () => {
@@ -59,6 +62,15 @@ export function PantallaAjustes({ ajustes, cambiar, alSalir, alRestaurar }: {
             onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void restaurar(f) }}
           />
           <p role="status">{mensaje}</p>
+        </section>
+        <section>
+          <h2>Stockfish</h2>
+          <p>
+            {estado.fase === 'listo' ? `Funciona, en modo ${estado.nombre}. Arrancó en ${segundos.format(estado.arranque! / 1000)} s.`
+              : estado.fase === 'arrancando' ? 'Está arrancando.' : 'No pudo arrancar en este dispositivo.'}
+            {estado.velocidad && ` Calcula ${Math.round(estado.velocidad / 1000)} mil posiciones por segundo.`}
+          </p>
+          {estado.problema && <p className="tenue">Último problema: {estado.problema}</p>}
         </section>
         <p className="pie">
           Usa Stockfish 19 y piezas de Colin M.L. Burnett. Es software libre con licencia GPL 3.{' '}

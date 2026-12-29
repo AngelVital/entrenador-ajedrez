@@ -64,6 +64,10 @@ const NODOS = 150_000
 /** Los avisos se confirman con más cálculo antes de interrumpir. */
 const NODOS_CONFIRMAR = 400_000
 const INTENTOS = 2
+/** Topes de tiempo por análisis: en un teléfono lento importa más no hacer esperar. */
+const MS_TURNO = 2500
+const MS_REVISAR = 1500
+const MS_CONFIRMAR = 2500
 
 const puntosDe = (l: Linea) => probabilidad(l.cp)
 
@@ -73,6 +77,8 @@ export class Partida {
   private vista: Vista
   private analisis: Promise<Linea[]> | null = null
   private intentos = 0
+  /** Identifica la revisión vigente, para ignorar una que llegue tarde. */
+  private revisionActual = 0
   private cerrada = false
 
   constructor(
@@ -159,14 +165,16 @@ export class Partida {
   }
 
   private analisisDelTurno(): Promise<Linea[]> {
-    return (this.analisis ??= this.motor.analizar(this.juego.fen(), { nodos: NODOS, lineas: 3 }))
+    return (this.analisis ??= this.motor.analizar(this.juego.fen(), { nodos: NODOS, lineas: 3, ms: MS_TURNO }))
   }
 
   private turnoRival() {
     return this.intentar(async () => {
       this.poner({ fase: 'rival', pausa: null, pista: null })
       const [uci] = await Promise.all([
-        jugadaDelRival(this.motor, this.juego, this.datos.nivel, this.opciones.azar),
+        // Un segundo intento cubre el caso de que iOS haya cerrado Stockfish.
+        jugadaDelRival(this.motor, this.juego, this.datos.nivel, this.opciones.azar)
+          .catch(() => jugadaDelRival(this.motor, this.juego, this.datos.nivel, this.opciones.azar)),
         new Promise((ok) => setTimeout(ok, this.opciones.pausaRival ?? 500)),
       ])
       if (this.cerrada || this.datos.resultado) return
@@ -188,7 +196,7 @@ export class Partida {
     if (!amenaza) return
     try {
       const [ahora] = await this.analisisDelTurno()
-      const [l] = await this.motor.analizar(amenaza, { nodos: 80_000 })
+      const [l] = await this.motor.analizar(amenaza, { nodos: 80_000, ms: 1000 })
       if (!ahora || !l || puntosDe(ahora) - (100 - puntosDe(l)) < 15) return
       const texto = explicarAmenaza(amenaza, l)
       if (texto) decir(texto)
@@ -209,9 +217,13 @@ export class Partida {
         this.poner({ pista: null, comentarioTuyo: null, comentarioRival: null })
         return this.confirmar(uci, '')
       }
+      const numero = ++this.revisionActual
       this.poner({ fase: 'revisando', pista: null, comentarioTuyo: null, comentarioRival: null })
-      const { revision, esLaMejor } = await this.revisar(fen, m, await analisis)
-      if (this.cerrada || this.datos.resultado) return
+      const hecha = await analisis.then((l) => this.revisar(fen, m, l)).catch((e) => { console.error(e); return null })
+      if (this.cerrada || this.datos.resultado || numero !== this.revisionActual) return
+      // Si Stockfish falla, la jugada pasa sin revisar. La partida nunca se queda esperando al maestro.
+      if (!hecha) return this.confirmar(uci, '', true)
+      const { revision, esLaMejor } = hecha
       if (revision.perdida >= ERROR_GRAVE && this.datos.pausas) {
         this.intentos++
         // Queda para el repaso aunque después la corrija.
@@ -229,26 +241,42 @@ export class Partida {
     this.guardar({ revisiones: this.datos.revisiones.map((r) => (r.fen === fen ? { ...r, corregida: true } : r)) })
   }
 
-  private async confirmar(uci: string, comentario: string) {
+  /** Para no esperar al maestro: la jugada pasa sin revisar. */
+  async saltarRevision() {
+    const uci = this.vista.ultima
+    if (this.vista.fase !== 'revisando' || !uci) return
+    this.revisionActual++
+    await this.intentar(() => this.confirmar(uci, '', true))
+  }
+
+  /** Después de un fallo, vuelve a intentar el turno en curso. */
+  reintentar() {
+    if (this.vista.fase !== 'fallo') return
+    while (this.juego.history().length > this.datos.jugadas.length) this.juego.undo()
+    void this.siguienteTurno()
+  }
+
+  private async confirmar(uci: string, comentario: string, sinRevisar = false) {
     this.guardar({ jugadas: [...this.datos.jugadas, uci] })
-    this.poner({ comentarioTuyo: this.datos.comentarios ? comentario : null })
+    this.poner({ comentarioTuyo: sinRevisar ? 'Esta jugada pasó sin revisión.' : this.datos.comentarios ? comentario : null })
     await this.siguienteTurno()
   }
 
   private async revisar(fen: string, m: Move, lineas: Linea[]): Promise<{ revision: Revision; esLaMejor: boolean }> {
     const final = this.terminada()
-    const medir = async (nodos: number) => {
+    const medir = async (nodos: number, ms: number) => {
       const mejor = lineas[0]
       if (final) return { mejor, respuesta: null, perdida: Math.max(0, puntosDe(mejor) - final.puntos * 100) }
       if (mejor.pv[0] === m.lan) return { mejor, respuesta: null, perdida: 0 }
-      const [respuesta] = await this.motor.analizar(m.after, { nodos })
+      const [respuesta] = await this.motor.analizar(m.after, { nodos, ms })
       return { mejor, respuesta, perdida: Math.max(0, puntosDe(mejor) - 100 + puntosDe(respuesta)) }
     }
-    let r = await medir(NODOS)
+    let r = await medir(NODOS, MS_REVISAR)
     if (r.perdida >= ERROR_GRAVE - 5 && !final) {
-      lineas = await this.motor.analizar(fen, { nodos: NODOS_CONFIRMAR, lineas: 3 })
-      this.analisis = Promise.resolve(lineas)
-      r = await medir(NODOS_CONFIRMAR)
+      lineas = await this.motor.analizar(fen, { nodos: NODOS_CONFIRMAR, lineas: 3, ms: MS_CONFIRMAR })
+      // Solo si la jugada sigue en el tablero: la revisión pudo saltarse mientras tanto.
+      if (this.juego.fen() === m.after) this.analisis = Promise.resolve(lineas)
+      r = await medir(NODOS_CONFIRMAR, MS_CONFIRMAR)
     }
     return {
       esLaMejor: r.mejor.pv[0] === m.lan,
@@ -298,7 +326,10 @@ export class Partida {
     await this.intentar(async () => {
       const fen = this.juego.fen()
       const paso = Math.min(3, (this.vista.pista?.paso ?? 0) + 1) as 1 | 2 | 3
-      const [mejor] = await this.analisisDelTurno()
+      const [mejor] = await this.analisisDelTurno().catch(() => {
+        this.analisis = null
+        return this.analisisDelTurno()
+      })
       if (this.juego.fen() !== fen || this.vista.fase !== 'pensando') return
       const m = jugar(fen, mejor.pv[0])!.jugada
       const pista: Pista =
