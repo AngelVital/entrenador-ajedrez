@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react'
 import type { PartidaGuardada } from '../datos'
+import { analisisCompleto } from '../nucleo/analisis'
 import { momentosClave } from '../nucleo/partida'
 import { enEspanol } from '../nucleo/piezas'
 import { Cabecera, Opciones } from './controles'
 import { Tablero } from './Tablero'
 import { resultadoLargo, secuencia } from './textos'
 
-export function PantallaResumen({ partida: { datos }, alSalir, otra }: { partida: PartidaGuardada; alSalir: () => void; otra: () => void }) {
+export function PantallaResumen({ partida: { datos }, alSalir, otra, analizar }: {
+  partida: PartidaGuardada; alSalir: () => void; otra: () => void; analizar: () => void
+}) {
   const momentos = useMemo(() => momentosClave(datos), [datos])
   const [n, setN] = useState(0)
   const [linea, setLinea] = useState<'tuya' | 'mejor'>('tuya')
@@ -14,6 +17,8 @@ export function PantallaResumen({ partida: { datos }, alSalir, otra }: { partida
   const m = momentos[n]
   const pasos = useMemo(() => (m ? secuencia(m.fen, linea === 'tuya' ? [m.uci, ...m.respuesta] : m.mejor) : []), [m, linea])
   const ir = (i: number) => { setN(i); setLinea('tuya'); setPaso(0) }
+  const analizada = analisisCompleto(datos)
+  const textoAnalizar = analizada ? 'Ver la partida analizada' : datos.analisis?.length ? 'Continuar el análisis' : 'Analizar la partida'
   const graves = datos.revisiones.filter((r) => r.perdida >= 20).length
 
   return (
@@ -21,8 +26,13 @@ export function PantallaResumen({ partida: { datos }, alSalir, otra }: { partida
       <Cabecera titulo={resultadoLargo(datos.resultado!)} atras={alSalir} />
       {!m ? (
         <main className="columna">
-          <p>El maestro no encontró errores que comentar en esta partida.</p>
-          <button type="button" className="principal ancho" onClick={otra}>Jugar otra partida</button>
+          <p>
+            {analizada || (datos.pausas && datos.jugadas.length > 0)
+              ? 'No hubo errores que comentar en esta partida.'
+              : 'Analiza la partida para ver tus errores y las mejores jugadas.'}
+          </p>
+          {datos.jugadas.length > 0 && <button type="button" className="principal ancho" onClick={analizar}>{textoAnalizar}</button>}
+          <button type="button" className="ancho" onClick={otra}>Jugar otra partida</button>
         </main>
       ) : (
         <main className="partida">
@@ -51,6 +61,7 @@ export function PantallaResumen({ partida: { datos }, alSalir, otra }: { partida
                 ? <button type="button" className="principal" onClick={() => ir(n + 1)}>Siguiente momento</button>
                 : <button type="button" className="principal" onClick={otra}>Jugar otra partida</button>}
             </div>
+            {datos.jugadas.length > 0 && <button type="button" className="ancho" onClick={analizar}>{textoAnalizar}</button>}
             <p className="tenue">
               {graves === 0 ? 'No hubo errores graves.' : `${graves === 1 ? 'Un error grave guardado' : `${graves} errores graves guardados`} para el repaso.`}
             </p>

@@ -2,6 +2,8 @@ import { Chess } from 'chess.js'
 import type { Resultado } from '../nucleo/partida'
 import { enEspanol } from '../nucleo/piezas'
 
+export const INICIAL = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+
 const MOTIVO: Record<Resultado['motivo'], string> = {
   mate: 'por jaque mate', abandono: 'por abandono', ahogado: 'por rey ahogado',
   repeticion: 'por repetición', material: 'por falta de material', cincuenta: 'por la regla de 50 jugadas',

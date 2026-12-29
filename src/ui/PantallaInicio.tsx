@@ -53,6 +53,7 @@ export function PantallaInicio({ ajustes, partidas, cambiar, empezar, sinConexio
           <Interruptor
             texto="Ajustar el nivel según mis resultados" activo={!ajustes.nivelFijo} alCambiar={(v) => cambiar({ nivelFijo: !v })}
           />
+          <Interruptor texto="Detenerme en errores graves" activo={ajustes.pausas} alCambiar={(pausas) => cambiar({ pausas })} />
           <Interruptor texto="Comentar cada jugada" activo={ajustes.comentarios} alCambiar={(comentarios) => cambiar({ comentarios })} />
           <button type="button" className="principal ancho" onClick={empezar}>Jugar</button>
         </section>

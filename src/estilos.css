@@ -125,3 +125,21 @@ input[type='range'] { width: 100%; height: 44px; margin: 0; accent-color: var(--
   .hoja { margin: auto; border-radius: 16px }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+
+.tira.tocable { gap: 2px; min-height: 44px; position: relative }
+.tira.tocable button { border: 0; padding: 0 8px; min-height: 44px; color: inherit; border-radius: 6px }
+.tira.tocable .actual { background: var(--panel) }
+.progreso { display: grid; gap: 4px; color: var(--tenue); font-variant-numeric: tabular-nums }
+.progreso progress { width: 100%; accent-color: var(--acento) }
+.grafica { margin: 0 }
+.grafica figcaption { display: flex; justify-content: space-between; font-size: 14px; color: var(--tenue) }
+.grafica figcaption b { color: var(--tinta); font-variant-numeric: tabular-nums }
+.grafica svg { display: block; width: 100%; height: 84px; touch-action: none; cursor: pointer; border-block: 1px solid var(--linea) }
+.grafica polyline { fill: none; stroke: var(--tinta); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke }
+.grafica line { vector-effect: non-scaling-stroke }
+.grafica .media { stroke: var(--linea) }
+.grafica .cursor { stroke: var(--foco); stroke-width: 2 }
+.grafica .grave { stroke: var(--acento); stroke-width: 10; stroke-linecap: round; vector-effect: non-scaling-stroke }
+.leyenda { font-size: 14px; color: var(--tenue); display: flex; align-items: center; gap: 6px }
+.leyenda span { width: 10px; height: 10px; border-radius: 50%; background: var(--acento) }
+.analisis .acciones { margin-top: 0 }

@@ -12,11 +12,13 @@ internet después de la primera carga y no necesita cuenta.
 
 ## Qué hace hoy
 
-- **Pausa en errores graves.** Avisa de que hay un problema sin decir cuál es la solución.
+- **Pausa en errores graves.** Avisa de que hay un problema sin decir cuál es la solución. Se puede desactivar
+  para jugar sin interrupciones.
 - **Pistas en tres pasos.** Qué mirar, qué pieza mover y, solo al final, cuál es la jugada.
 - **Dos intentos por turno.** Después compara tu jugada con la mejor en el tablero.
 - **Comentarios opcionales** en cada jugada, escritos con reglas fijas.
 - **Resumen** con uno a tres momentos clave y la secuencia de cada uno.
+- **Análisis de la partida completa** al terminar, con tu probabilidad de ganar jugada a jugada.
 - **Nivel ajustable** entre 400 y 2000, fijo o según tus resultados.
 - **Cuatro temas de tablero** y movimiento arrastrando o tocando.
 - **Copia de tus datos** en un archivo.
@@ -33,7 +35,7 @@ Este proyecto combina decisiones distintas:
 
 | Decisión | Cómo funciona aquí |
 | --- | --- |
-| Corregir en el momento | La pausa llega antes de la respuesta rival, no en un análisis posterior |
+| Corregir en el momento | Si la dejas activa, la pausa llega antes de la respuesta rival, no en un análisis posterior |
 | Hablar poco | Si no activas los comentarios ni pides una pista, el maestro solo interviene en errores graves. Nunca muestra la evaluación mientras piensas |
 | Dejarte buscar | El aviso no revela la solución, y las pistas avanzan de qué mirar a qué jugar |
 | Un rival que falla como una persona | Se equivoca con la frecuencia medida en 271 partidas reales de 5 minutos, contra rivales de unos 986 puntos |
@@ -48,7 +50,7 @@ secuencia y reconoce que no tiene una explicación en palabras.
 
 Nada de esto está disponible todavía:
 
-1. Analizar tus propias partidas, repasar tus jugadas débiles con repetición espaciada y sincronizar entre dispositivos.
+1. Analizar partidas jugadas fuera de la aplicación, repasar tus jugadas débiles con repetición espaciada y sincronizar entre dispositivos.
 2. Entrenar aperturas con el maestro.
 3. Importar partidas de Chess.com con un botón y medir tu avance.
 

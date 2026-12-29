@@ -3,6 +3,7 @@
  * en la segunda entrega. Cada registro lleva identificador único, usuario y fechas en UTC.
  */
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import type { PosicionAnalizada } from './nucleo/analisis'
 import type { DatosPartida } from './nucleo/partida'
 import { NIVEL_INICIAL } from './nucleo/rival'
 
@@ -19,6 +20,8 @@ export interface FilaPartida extends Registro {
   color: 'w' | 'b'
   nivel: number
   comentarios: boolean
+  /** Las partidas de la primera versión no lo tienen: entonces siempre había pausas. */
+  pausas?: boolean
   jugadas: string[]
   pistas: number
   resultado: DatosPartida['resultado']
@@ -26,6 +29,7 @@ export interface FilaPartida extends Registro {
 export interface FilaAnalisis extends Registro {
   partida_id: string
   revisiones: Revision[]
+  posiciones?: PosicionAnalizada[]
 }
 /** Errores graves que alimentarán el repaso de la segunda entrega. */
 export interface FilaPosicion extends Registro {
@@ -42,6 +46,7 @@ export interface Ajustes {
   nivelFijo: boolean
   color: 'w' | 'b' | 'azar'
   comentarios: boolean
+  pausas: boolean
   ultimaCopia: string | null
 }
 interface FilaAjustes extends Registro, Ajustes {}
@@ -62,7 +67,7 @@ export interface PartidaGuardada {
 }
 
 const INICIALES: Ajustes = {
-  tema: 'rojo', nivel: NIVEL_INICIAL, nivelFijo: false, color: 'azar', comentarios: false, ultimaCopia: null,
+  tema: 'rojo', nivel: NIVEL_INICIAL, nivelFijo: false, color: 'azar', comentarios: false, pausas: true, ultimaCopia: null,
 }
 
 let conexion: Promise<IDBPDatabase<Esquema>> | null = null
@@ -90,8 +95,8 @@ async function filaAjustes(): Promise<FilaAjustes> {
 }
 
 export const leerAjustes = async (): Promise<Ajustes> => {
-  const { tema, nivel, nivelFijo, color, comentarios, ultimaCopia } = await filaAjustes()
-  return { tema, nivel, nivelFijo, color, comentarios, ultimaCopia }
+  const { tema, nivel, nivelFijo, color, comentarios, pausas, ultimaCopia } = await filaAjustes()
+  return { tema, nivel, nivelFijo, color, comentarios, pausas, ultimaCopia }
 }
 
 export async function guardarAjustes(a: Ajustes) {
@@ -103,9 +108,9 @@ export async function guardarPartida(id: string, d: DatosPartida) {
   const t = (await base()).transaction(['partidas', 'analisis', 'posiciones'], 'readwrite')
   const previa = await t.objectStore('partidas').get(id)
   const comun = { user_id, created_at: previa?.created_at ?? ahora(), updated_at: ahora() }
-  const { revisiones, ...partida } = d
+  const { revisiones, analisis, ...partida } = d
   void t.objectStore('partidas').put({ ...comun, ...partida, id, tipo: 'maestro' })
-  void t.objectStore('analisis').put({ ...comun, id, partida_id: id, revisiones })
+  void t.objectStore('analisis').put({ ...comun, id, partida_id: id, revisiones, posiciones: analisis })
   if (d.resultado) {
     const posiciones = t.objectStore('posiciones')
     const vistas = new Set((await posiciones.index('partida_id').getAll(id)).map((p) => p.fen))
@@ -123,14 +128,14 @@ export async function guardarPartida(id: string, d: DatosPartida) {
 
 export async function leerPartidas(): Promise<PartidaGuardada[]> {
   const db = await base()
-  const [partidas, analisis] = await Promise.all([db.getAllFromIndex('partidas', 'updated_at'), db.getAll('analisis')])
-  const porId = new Map(analisis.map((a) => [a.partida_id, a.revisiones]))
-  return partidas.reverse().map((p) => ({
+  const [partidas, analisis] = await Promise.all([db.getAll('partidas'), db.getAll('analisis')])
+  const porId = new Map(analisis.map((a) => [a.partida_id, a]))
+  return partidas.sort((a, b) => b.created_at.localeCompare(a.created_at)).map((p) => ({
     id: p.id,
     fecha: p.created_at,
     datos: {
-      color: p.color, nivel: p.nivel, comentarios: p.comentarios, jugadas: p.jugadas,
-      pistas: p.pistas, resultado: p.resultado, revisiones: porId.get(p.id) ?? [],
+      color: p.color, nivel: p.nivel, comentarios: p.comentarios, pausas: p.pausas ?? true, jugadas: p.jugadas,
+      pistas: p.pistas, resultado: p.resultado, revisiones: porId.get(p.id)?.revisiones ?? [], analisis: porId.get(p.id)?.posiciones,
     },
   }))
 }

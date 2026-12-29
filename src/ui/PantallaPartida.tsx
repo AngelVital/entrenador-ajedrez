@@ -6,7 +6,7 @@ import { enEspanol } from '../nucleo/piezas'
 import { Cabecera, Interruptor } from './controles'
 import { ElegirTema } from './ElegirTema'
 import { Tablero } from './Tablero'
-import { resultadoLargo, secuencia } from './textos'
+import { INICIAL, resultadoLargo, secuencia } from './textos'
 
 interface Props {
   partida: PartidaGuardada
@@ -17,8 +17,6 @@ interface Props {
   alSalir: () => void
   alTerminar: (p: PartidaGuardada) => void
 }
-
-const INICIAL = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 
 export function PantallaPartida({ partida, obtenerMotor, ajustes, cambiar, alGuardar, alSalir, alTerminar }: Props) {
   const [juego] = useState(() => new Partida(obtenerMotor(), partida.datos, { alGuardar: (d) => alGuardar(partida.id, d) }))
@@ -90,6 +88,10 @@ export function PantallaPartida({ partida, obtenerMotor, ajustes, cambiar, alGua
           <Interruptor
             texto="Comentar cada jugada" activo={datos.comentarios}
             alCambiar={(v) => { juego.ponerComentarios(v); cambiar({ comentarios: v }) }}
+          />
+          <Interruptor
+            texto="Detenerme en errores graves" activo={datos.pausas}
+            alCambiar={(v) => { juego.ponerPausas(v); cambiar({ pausas: v }) }}
           />
           <ElegirTema tema={ajustes.tema} alCambiar={(tema) => cambiar({ tema })} />
           {!datos.resultado && (confirma ? (

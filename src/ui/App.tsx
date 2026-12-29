@@ -4,11 +4,12 @@ import { guardarAjustes, guardarPartida, leerAjustes, leerPartidas, type Ajustes
 import { motorDelNavegador, type Motor } from '../nucleo/motor'
 import { nuevoNivel, partidaNueva, type DatosPartida } from '../nucleo/partida'
 import { PantallaAjustes } from './PantallaAjustes'
+import { PantallaAnalisis } from './PantallaAnalisis'
 import { PantallaInicio } from './PantallaInicio'
 import { PantallaPartida } from './PantallaPartida'
 import { PantallaResumen } from './PantallaResumen'
 
-type Pantalla = { tipo: 'inicio' } | { tipo: 'ajustes' } | { tipo: 'partida' | 'resumen'; partida: PartidaGuardada }
+type Pantalla = { tipo: 'inicio' } | { tipo: 'ajustes' } | { tipo: 'partida' | 'resumen' | 'analisis'; partida: PartidaGuardada }
 
 export function App() {
   const [ajustes, setAjustes] = useState<Ajustes | null>(null)
@@ -43,7 +44,7 @@ export function App() {
 
   const empezar = () => {
     const color = ajustes.color === 'azar' ? (Math.random() < 0.5 ? 'w' : 'b') : ajustes.color
-    const datos = partidaNueva(color, ajustes.nivel, ajustes.comentarios)
+    const datos = partidaNueva(color, ajustes.nivel, ajustes.comentarios, ajustes.pausas)
     setPantalla({ tipo: 'partida', partida: { id: crypto.randomUUID(), fecha: new Date().toISOString(), datos } })
   }
   const volver = () => {
@@ -73,7 +74,16 @@ export function App() {
         />
       )}
       {pantalla.tipo === 'resumen' && (
-        <PantallaResumen key={pantalla.partida.id} partida={pantalla.partida} alSalir={volver} otra={empezar} />
+        <PantallaResumen
+          key={pantalla.partida.id} partida={pantalla.partida} alSalir={volver} otra={empezar}
+          analizar={() => setPantalla({ tipo: 'analisis', partida: pantalla.partida })}
+        />
+      )}
+      {pantalla.tipo === 'analisis' && (
+        <PantallaAnalisis
+          key={pantalla.partida.id} partida={pantalla.partida} obtenerMotor={obtenerMotor} alGuardar={alGuardar}
+          alSalir={(partida) => setPantalla({ tipo: 'resumen', partida })}
+        />
       )}
       {pantalla.tipo === 'ajustes' && (
         <PantallaAjustes ajustes={ajustes} cambiar={cambiar} alSalir={volver} alRestaurar={recargar} />

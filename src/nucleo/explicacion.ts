@@ -199,7 +199,7 @@ export function pistaGeneral(fen: string, mejor: Linea): string {
 /** Frase corta sobre una jugada que no fue un error grave. */
 export function comentarJugada(m: Move, perdida: number, esLaMejor: boolean, motivo: Motivo | null): string {
   const san = enEspanol(m.san)
-  if (perdida >= 10) return `${san} es un error menor. ${motivo?.texto ?? 'No tengo una explicación en palabras.'}`
+  if (perdida >= 10) return `${san} es un error ${perdida >= 20 ? 'grave' : 'menor'}. ${motivo?.texto ?? 'No tengo una explicación en palabras.'}`
   if (perdida > 5) return `${san} es jugable, aunque había algo mejor.${motivo ? ` ${motivo.texto}` : ''}`
   const calidad = esLaMejor ? `${san} es la mejor jugada.` : `${san} es una buena jugada.`
   return `${calidad}${merito(m)}`

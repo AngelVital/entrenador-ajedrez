@@ -1,6 +1,7 @@
 import { Chess, type Color, type Move } from 'chess.js'
 import { BUENA, ERROR_GRAVE, ERROR_MENOR, probabilidad } from './evaluacion'
 import { comentarJugada, explicarAmenaza, explicarError, fenDeAmenaza, jugar, pistaGeneral, type Motivo } from './explicacion'
+import type { PosicionAnalizada } from './analisis'
 import type { Linea, Motor } from './motor'
 import { enEspanol, NOMBRE } from './piezas'
 import { jugadaDelRival } from './rival'
@@ -30,10 +31,14 @@ export interface DatosPartida {
   color: Color
   nivel: number
   comentarios: boolean
+  /** Si es false, el maestro nunca detiene la partida. */
+  pausas: boolean
   jugadas: string[]
   revisiones: Revision[]
   pistas: number
   resultado: Resultado | null
+  /** Evaluación de cada posición, si se analizó al terminar. Puede estar a medias. */
+  analisis?: PosicionAnalizada[]
 }
 
 export interface Pista {
@@ -147,9 +152,14 @@ export class Partida {
     }
     if (this.juego.turn() !== this.datos.color) return this.turnoRival()
     this.intentos = 0
-    this.analisis = this.motor.analizar(this.juego.fen(), { nodos: NODOS, lineas: 3 })
-    this.analisis.catch(() => {})
+    this.analisis = null
+    // Sin pausas ni comentarios no hace falta calcular: se ahorra batería y el rival responde antes.
+    if (this.datos.pausas || this.datos.comentarios) void this.analisisDelTurno().catch(() => {})
     this.poner({ fase: 'pensando', pausa: null, pista: null })
+  }
+
+  private analisisDelTurno(): Promise<Linea[]> {
+    return (this.analisis ??= this.motor.analizar(this.juego.fen(), { nodos: NODOS, lineas: 3 }))
   }
 
   private turnoRival() {
@@ -177,7 +187,7 @@ export class Partida {
     const amenaza = fenDeAmenaza(fen)
     if (!amenaza) return
     try {
-      const [ahora] = await this.analisis!
+      const [ahora] = await this.analisisDelTurno()
       const [l] = await this.motor.analizar(amenaza, { nodos: 80_000 })
       if (!ahora || !l || puntosDe(ahora) - (100 - puntosDe(l)) < 15) return
       const texto = explicarAmenaza(amenaza, l)
@@ -192,11 +202,17 @@ export class Partida {
     if (this.vista.fase !== 'pensando') return Promise.resolve()
     return this.intentar(async () => {
       const fen = this.juego.fen()
+      const revisa = this.datos.pausas || this.datos.comentarios
+      const analisis = revisa ? this.analisisDelTurno() : null
       const m = this.mover(uci)
+      if (!analisis) {
+        this.poner({ pista: null, comentarioTuyo: null, comentarioRival: null })
+        return this.confirmar(uci, '')
+      }
       this.poner({ fase: 'revisando', pista: null, comentarioTuyo: null, comentarioRival: null })
-      const { revision, esLaMejor } = await this.revisar(fen, m)
+      const { revision, esLaMejor } = await this.revisar(fen, m, await analisis)
       if (this.cerrada || this.datos.resultado) return
-      if (revision.perdida >= ERROR_GRAVE) {
+      if (revision.perdida >= ERROR_GRAVE && this.datos.pausas) {
         this.intentos++
         // Queda para el repaso aunque después la corrija.
         this.guardar({ revisiones: [...this.datos.revisiones, revision] })
@@ -219,8 +235,7 @@ export class Partida {
     await this.siguienteTurno()
   }
 
-  private async revisar(fen: string, m: Move): Promise<{ revision: Revision; esLaMejor: boolean }> {
-    let lineas = await this.analisis!
+  private async revisar(fen: string, m: Move, lineas: Linea[]): Promise<{ revision: Revision; esLaMejor: boolean }> {
     const final = this.terminada()
     const medir = async (nodos: number) => {
       const mejor = lineas[0]
@@ -283,7 +298,7 @@ export class Partida {
     await this.intentar(async () => {
       const fen = this.juego.fen()
       const paso = Math.min(3, (this.vista.pista?.paso ?? 0) + 1) as 1 | 2 | 3
-      const [mejor] = await this.analisis!
+      const [mejor] = await this.analisisDelTurno()
       if (this.juego.fen() !== fen || this.vista.fase !== 'pensando') return
       const m = jugar(fen, mejor.pv[0])!.jugada
       const pista: Pista =
@@ -302,6 +317,11 @@ export class Partida {
     this.poner(comentarios ? {} : { comentarioTuyo: null, comentarioRival: null })
   }
 
+  ponerPausas(pausas: boolean) {
+    this.guardar({ pausas })
+    this.poner({})
+  }
+
   abandonar() {
     if (this.datos.resultado) return
     // Una jugada en revisión o en pausa no llegó a contar.
@@ -311,8 +331,8 @@ export class Partida {
   }
 }
 
-export const partidaNueva = (color: Color, nivel: number, comentarios: boolean): DatosPartida => ({
-  color, nivel, comentarios, jugadas: [], revisiones: [], pistas: 0, resultado: null,
+export const partidaNueva = (color: Color, nivel: number, comentarios: boolean, pausas = true): DatosPartida => ({
+  color, nivel, comentarios, pausas, jugadas: [], revisiones: [], pistas: 0, resultado: null,
 })
 
 /** De uno a tres momentos para el resumen, uno por posición y del más caro al más barato. */
