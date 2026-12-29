@@ -11,6 +11,10 @@ export default defineConfig({
       registerType: 'prompt',
       workbox: {
         globPatterns: ['**/*.{js,css,html,wasm,png,woff2}'],
+        // Solo lo necesario: si falla un archivo, el navegador descarta la descarga entera.
+        globIgnores: ['**/stockfish-19-asm.js', '**/rubik-{arabic,cyrillic,hebrew,extra}*'],
+        // Se guarda desde EstadoStockfish.tsx.
+        runtimeCaching: [{ urlPattern: /stockfish-19-asm\.js$/, handler: 'CacheFirst', options: { cacheName: 'respaldo' } }],
         maximumFileSizeToCacheInBytes: 5_000_000,
       },
       manifest: {

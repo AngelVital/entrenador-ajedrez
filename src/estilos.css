@@ -34,6 +34,8 @@ a { color: var(--foco) }
 .estado::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--linea) }
 .estado.bien::before { background: #2e8b57 }
 .estado.mal::before { background: #d93025 }
+.causa { display: grid; gap: 8px; width: calc(100% - 32px); max-width: 1048px; margin: 4px auto 0; font-size: 15px }
+.causa button { justify-self: start; margin-left: 0 }
 .estado button { font-size: 13px; margin-left: 4px }
 .columna { width: 100%; max-width: 480px; margin: 0 auto; padding: 8px 16px 24px; display: grid; gap: 28px }
 .columna section { display: grid; gap: 16px }

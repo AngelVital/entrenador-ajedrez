@@ -17,8 +17,9 @@ export function App() {
   const [partidas, setPartidas] = useState<PartidaGuardada[]>([])
   const [pantalla, setPantalla] = useState<Pantalla>({ tipo: 'inicio' })
   const [aviso, setAviso] = useState<string | null>(null)
+  const [errorDeRegistro, setErrorDeRegistro] = useState<string | null>(null)
   const motor = useRef<Motor | null>(null)
-  const { offlineReady: [sinConexion], needRefresh: [hayVersion], updateServiceWorker } = useRegisterSW()
+  const { offlineReady: [sinConexion], needRefresh: [hayVersion], updateServiceWorker } = useRegisterSW({ onRegisterError: (e: Error) => setErrorDeRegistro(`${e?.name}, ${e?.message}`) })
 
   const recargar = useCallback(async () => setPartidas(await leerPartidas()), [])
   useEffect(() => {
@@ -61,7 +62,7 @@ export function App() {
 
   return (
     <div className="app" data-tema={ajustes.tema}>
-      <EstadoStockfish motor={obtenerMotor()} />
+      <EstadoStockfish motor={obtenerMotor()} errorDeRegistro={errorDeRegistro} />
       {aviso && <p className="aviso" role="alert">{aviso} <button type="button" onClick={() => setAviso(null)}>Cerrar</button></p>}
       {pantalla.tipo === 'inicio' && (
         <PantallaInicio
