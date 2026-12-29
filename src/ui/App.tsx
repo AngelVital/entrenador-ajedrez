@@ -57,7 +57,7 @@ export function App() {
     guardarPartida(id, d).catch(() => setAviso('No se pudo guardar la partida. Puede faltar espacio en el dispositivo.'))
   }, [])
 
-  useEffect(() => scrollTo(0, 0), [pantalla])
+  useEffect(() => { scrollTo(0, 0) }, [pantalla])
   const alGuardarReal = useCallback((id: string, d: DatosPartida) => {
     guardarAnalisisReal(id, d).catch(() => setAviso('No se pudo guardar el análisis. Puede faltar espacio en el dispositivo.'))
   }, [])
