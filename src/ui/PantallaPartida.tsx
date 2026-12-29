@@ -1,0 +1,127 @@
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import type { Ajustes, PartidaGuardada } from '../datos'
+import type { Motor } from '../nucleo/motor'
+import { Partida, type DatosPartida, type Vista } from '../nucleo/partida'
+import { enEspanol } from '../nucleo/piezas'
+import { Cabecera, Interruptor } from './controles'
+import { ElegirTema } from './ElegirTema'
+import { Tablero } from './Tablero'
+import { resultadoLargo, secuencia } from './textos'
+
+interface Props {
+  partida: PartidaGuardada
+  obtenerMotor: () => Motor
+  ajustes: Ajustes
+  cambiar: (c: Partial<Ajustes>) => void
+  alGuardar: (id: string, d: DatosPartida) => void
+  alSalir: () => void
+  alTerminar: (p: PartidaGuardada) => void
+}
+
+const INICIAL = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+
+export function PantallaPartida({ partida, obtenerMotor, ajustes, cambiar, alGuardar, alSalir, alTerminar }: Props) {
+  const [juego] = useState(() => new Partida(obtenerMotor(), partida.datos, { alGuardar: (d) => alGuardar(partida.id, d) }))
+  const vista = useSyncExternalStore(juego.suscribir, juego.leer)
+  const [confirma, setConfirma] = useState(false)
+  const menu = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    juego.empezar()
+    return () => juego.cerrar()
+  }, [juego])
+
+  const { datos, fase, pausa, pista } = vista
+  const jugadas = useMemo(() => secuencia(INICIAL, datos.jugadas).slice(1), [datos.jugadas])
+  const tira = useRef<HTMLOListElement>(null)
+  useEffect(() => { tira.current?.scrollTo({ left: tira.current.scrollWidth }) }, [jugadas])
+
+  // Con los intentos agotados se vuelve a la posición anterior para comparar las dos jugadas.
+  const tablero = pausa?.agotada
+    ? { fen: pausa.fen, ultima: null, flechas: [{ uci: pausa.uci, tipo: 'mala' as const }, { uci: pausa.mejor[0], tipo: 'mejor' as const }] }
+    : {
+        fen: vista.fen, ultima: vista.ultima,
+        flechas: pausa?.respuestaVisible && pausa.respuesta[0]
+          ? [{ uci: pausa.respuesta[0], tipo: 'mala' as const }]
+          : pista?.flecha ? [{ uci: pista.flecha, tipo: 'mejor' as const }] : [],
+      }
+
+  return (
+    <>
+      <Cabecera
+        titulo={`Rival de ${datos.nivel}`} atras={alSalir}
+        accion={<button type="button" className="plano" onClick={() => { setConfirma(false); menu.current?.showModal() }}>Opciones</button>}
+      />
+      <main className="partida">
+        <Tablero
+          {...tablero} orientacion={datos.color} mueve={fase === 'pensando' ? datos.color : null}
+          casillas={pista?.casillas} alMover={(uci) => void juego.jugar(uci)}
+        />
+        <div className="lado">
+          <ol className="tira" ref={tira} hidden={fase === 'pausa'} aria-label="Jugadas">{jugadas.map((j, i) => <li key={i}>{j.texto}</li>)}</ol>
+          <div className={`maestro ${fase === 'pausa' ? 'alerta' : ''}`} aria-live="polite"><Mensaje vista={vista} /></div>
+          <div className="acciones">
+            {fase === 'pausa' && pausa && !pausa.agotada && (
+              <>
+                <button type="button" className="principal" onClick={() => juego.repetir()}>Pensar otra vez</button>
+                <button type="button" onClick={() => void juego.pedirPista()}>Dame una pista</button>
+                {!pausa.respuestaVisible && <button type="button" onClick={() => juego.verRespuesta()}>Ver qué pasa</button>}
+                <button type="button" onClick={() => void juego.mantener()}>Mantener jugada</button>
+              </>
+            )}
+            {fase === 'pausa' && pausa?.agotada && (
+              <>
+                <button type="button" className="principal" onClick={() => void juego.jugarLaMejor()}>Jugar {enEspanol(secuencia(pausa.fen, pausa.mejor)[1].texto.replace(/^\S+ /, ''))}</button>
+                <button type="button" onClick={() => void juego.mantener()}>Mantener jugada</button>
+              </>
+            )}
+            {fase === 'pensando' && (!pista || pista.paso < 3) && (
+              <button type="button" onClick={() => void juego.pedirPista()}>{pista ? 'Otra pista' : 'Dame una pista'}</button>
+            )}
+            {fase === 'fin' && (
+              <button type="button" className="principal" onClick={() => alTerminar({ ...partida, datos })}>Ver el resumen</button>
+            )}
+            {fase === 'fallo' && <button type="button" className="principal" onClick={() => location.reload()}>Volver a abrir</button>}
+          </div>
+        </div>
+      </main>
+      <dialog ref={menu} className="hoja" aria-labelledby="opciones" onClick={(e) => e.target === menu.current && menu.current?.close()}>
+        <div>
+          <h2 id="opciones">Opciones</h2>
+          <Interruptor
+            texto="Comentar cada jugada" activo={datos.comentarios}
+            alCambiar={(v) => { juego.ponerComentarios(v); cambiar({ comentarios: v }) }}
+          />
+          <ElegirTema tema={ajustes.tema} alCambiar={(tema) => cambiar({ tema })} />
+          {!datos.resultado && (confirma ? (
+            <div className="confirmar">
+              <p>La partida contará como derrota.</p>
+              <button type="button" className="principal" onClick={() => { juego.abandonar(); menu.current?.close() }}>Sí, abandonar</button>
+              <button type="button" onClick={() => setConfirma(false)}>Seguir jugando</button>
+            </div>
+          ) : <button type="button" className="ancho" onClick={() => setConfirma(true)}>Abandonar la partida</button>)}
+          <button type="button" className="ancho" onClick={() => menu.current?.close()}>Cerrar</button>
+        </div>
+      </dialog>
+    </>
+  )
+}
+
+const SIN_PALABRAS = 'No tengo una explicación en palabras. Mira la jugada en el tablero.'
+
+function Mensaje({ vista: { fase, datos, pausa, pista, comentarioTuyo, comentarioRival } }: { vista: Vista }) {
+  if (fase === 'fin') return <p><b>{resultadoLargo(datos.resultado!)}.</b></p>
+  if (fase === 'fallo') return <p><b>Stockfish dejó de responder.</b> La partida está guardada. Vuelve a abrirla para seguir.</p>
+  if (fase === 'pausa' && pausa) {
+    if (pausa.agotada)
+      return <p><b>{enEspanol(pausa.san)} también es un error grave.</b> {pausa.motivo?.texto ?? SIN_PALABRAS} La flecha azul marca la mejor jugada.</p>
+    if (pausa.respuestaVisible)
+      return <p><b>Esto es lo que falla.</b> {pausa.motivo?.texto ?? SIN_PALABRAS}</p>
+    return <p><b>Espera: {enEspanol(pausa.san)} es un error grave.</b> El rival todavía no ha respondido. ¿Qué se te escapó?</p>
+  }
+  if (pista) return <p><b>Pista {pista.paso} de 3.</b> {pista.texto}</p>
+  if (comentarioTuyo || comentarioRival)
+    return <>{comentarioTuyo && <p>{comentarioTuyo}</p>}{comentarioRival && <p>{comentarioRival}</p>}</>
+  if (fase === 'revisando') return <p className="tenue">El maestro revisa tu jugada…</p>
+  if (fase === 'rival') return <p className="tenue">El rival está pensando…</p>
+  return <p className="tenue">Te toca, con {datos.color === 'w' ? 'blancas' : 'negras'}.</p>
+}
