@@ -7,7 +7,7 @@ import type { Linea } from './motor'
  * Si ninguna aplica se devuelve null y la interfaz lo dice.
  */
 export interface Motivo {
-  tipo: 'mate-permitido' | 'mate-no-visto' | 'sin-defensa' | 'captura-mala' | 'doble' | 'material' | 'captura-no-vista' | 'tablas'
+  tipo: 'apertura' | 'mate-permitido' | 'mate-no-visto' | 'sin-defensa' | 'captura-mala' | 'doble' | 'material' | 'captura-no-vista' | 'tablas'
   texto: string
   /** Qué conviene mirar, sin decir la solución. */
   pista: string

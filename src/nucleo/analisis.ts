@@ -49,10 +49,11 @@ export async function analizarPartida(
   previas: PosicionAnalizada[],
   alAvanzar: (p: PosicionAnalizada[]) => void,
   cancelado: () => boolean,
+  ms?: number,
 ): Promise<PosicionAnalizada[] | null> {
   const { fens, final } = recorrer(jugadas)
   // iOS puede cerrar Stockfish a mitad del análisis: se intenta una vez más antes de rendirse.
-  const medir = (fen: string, nodos: number) => motor.analizar(fen, { nodos }).catch(() => motor.analizar(fen, { nodos }))
+  const medir = (fen: string, nodos: number) => motor.analizar(fen, { nodos, ms }).catch(() => motor.analizar(fen, { nodos, ms }))
   let hechas = previas.slice(0, fens.length)
   while (hechas.length < fens.length) {
     const i = hechas.length
@@ -97,7 +98,7 @@ export function evaluarJugadas(jugadas: string[], posiciones: PosicionAnalizada[
 export function incorporarAnalisis(d: DatosPartida, posiciones: PosicionAnalizada[]): DatosPartida {
   const conocidas = new Set(d.revisiones.map((r) => r.fen))
   const nuevas: Revision[] = evaluarJugadas(d.jugadas, posiciones)
-    .filter((j, i) => j.color === d.color && j.perdida >= ERROR_MENOR && !conocidas.has(j.fen) && posiciones[i].pv.length > 0)
+    .filter((j, i) => i >= (d.desde ?? 0) && j.color === d.color && j.perdida >= ERROR_MENOR && !conocidas.has(j.fen) && posiciones[i].pv.length > 0)
     .map((j) => ({
       fen: j.fen, uci: j.uci, san: j.san, perdida: j.perdida,
       antes: Math.round((j.color === 'w' ? j.blancas : 100 - j.blancas) * 10 + j.perdida * 10) / 10,

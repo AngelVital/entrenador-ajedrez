@@ -1,6 +1,10 @@
+import type { ReactNode } from 'react'
 import type { Ajustes, PartidaGuardada } from '../datos'
+import { APERTURAS, buscarApertura, presentar } from '../nucleo/aperturas'
+import { enEspanol } from '../nucleo/piezas'
 import { NIVEL_MAX, NIVEL_MIN } from '../nucleo/rival'
 import { Cabecera, Interruptor, Opciones } from './controles'
+import { Tablero } from './Tablero'
 import { resultadoCorto } from './textos'
 
 interface Props {
@@ -12,6 +16,8 @@ interface Props {
   actualizar: (() => void) | null
   abrir: (p: PartidaGuardada) => void
   abrirAjustes: () => void
+  /** Contenido del modo Repasar. */
+  repaso: ReactNode
 }
 
 const instalada = () =>
@@ -20,7 +26,7 @@ const esIOS = () => /iPhone|iPad/.test(navigator.userAgent)
 
 const dia = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
-export function PantallaInicio({ ajustes, partidas, cambiar, empezar, sinConexion, actualizar, abrir, abrirAjustes }: Props) {
+export function PantallaInicio({ ajustes, partidas, cambiar, empezar, sinConexion, actualizar, abrir, abrirAjustes, repaso }: Props) {
   const pendiente = partidas.find((p) => !p.datos.resultado)
   const terminadas = partidas.filter((p) => p.datos.resultado).slice(0, 20)
   return (
@@ -37,8 +43,13 @@ export function PantallaInicio({ ajustes, partidas, cambiar, empezar, sinConexio
             <span>Jugada {Math.floor(pendiente.datos.jugadas.length / 2) + 1}, con {pendiente.datos.color === 'w' ? 'blancas' : 'negras'}</span>
           </button>
         )}
-        <section aria-labelledby="nueva">
-          <h2 id="nueva">Nueva partida con el maestro</h2>
+        <Opciones
+          titulo="Qué quieres hacer" valor={ajustes.modo} alCambiar={(modo) => cambiar({ modo })}
+          opciones={[['libre', 'Practicar'], ['aperturas', 'Aperturas'], ['repaso', 'Repasar']]}
+        />
+        {ajustes.modo === 'repaso' ? repaso : <section aria-labelledby="nueva">
+          <h2 id="nueva">{ajustes.modo === 'aperturas' ? 'Practicar una apertura' : 'Nueva partida con el maestro'}</h2>
+          {ajustes.modo === 'aperturas' && <ElegirApertura ajustes={ajustes} cambiar={cambiar} />}
           <Opciones
             titulo="Juegas con" valor={ajustes.color} alCambiar={(color) => cambiar({ color })}
             opciones={[['w', 'Blancas'], ['b', 'Negras'], ['azar', 'Al azar']]}
@@ -56,8 +67,8 @@ export function PantallaInicio({ ajustes, partidas, cambiar, empezar, sinConexio
           <Interruptor texto="Detenerme en errores graves" activo={ajustes.pausas} alCambiar={(pausas) => cambiar({ pausas })} />
           <Interruptor texto="Comentar cada jugada" activo={ajustes.comentarios} alCambiar={(comentarios) => cambiar({ comentarios })} />
           <button type="button" className="principal ancho" onClick={empezar}>Jugar</button>
-        </section>
-        {terminadas.length > 0 && (
+        </section>}
+        {ajustes.modo !== 'repaso' && terminadas.length > 0 && (
           <section aria-labelledby="anteriores">
             <h2 id="anteriores">Partidas anteriores</h2>
             <ul className="lista">
@@ -65,7 +76,7 @@ export function PantallaInicio({ ajustes, partidas, cambiar, empezar, sinConexio
                 <li key={p.id}>
                   <button type="button" className="fila-partida" onClick={() => abrir(p)}>
                     <b>{resultadoCorto(p.datos.resultado!)}</b>
-                    <span>{dia.format(new Date(p.fecha))}, rival de {p.datos.nivel}</span>
+                    <span>{dia.format(new Date(p.fecha))}, {buscarApertura(p.datos.apertura)?.nombre ?? (p.datos.desde ? 'desde una posición' : `rival de ${p.datos.nivel}`)}</span>
                   </button>
                 </li>
               ))}
@@ -74,6 +85,37 @@ export function PantallaInicio({ ajustes, partidas, cambiar, empezar, sinConexio
         )}
         {sinConexion && <p className="pie">Ya puedes jugar sin internet.</p>}
       </main>
+    </>
+  )
+}
+
+function ElegirApertura({ ajustes, cambiar }: { ajustes: Ajustes; cambiar: (c: Partial<Ajustes>) => void }) {
+  const a = buscarApertura(ajustes.apertura) ?? APERTURAS[0]
+  const { fen, sanes, ultima } = presentar(a)
+  const jugadas = sanes.map((s, i) => `${i % 2 ? '' : `${i / 2 + 1}. `}${enEspanol(s)}`).join(' ')
+  const mia = ajustes.color === a.de
+  return (
+    <>
+      <div className="campo">
+        <label htmlFor="apertura">Apertura</label>
+        <select id="apertura" value={a.id} onChange={(e) => cambiar({ apertura: e.target.value })}>
+          {(['w', 'b'] as const).map((c) => (
+            <optgroup key={c} label={c === 'w' ? 'La eligen las blancas' : 'La eligen las negras'}>
+              {APERTURAS.filter((x) => x.de === c).map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+            </optgroup>
+          ))}
+        </select>
+      </div>
+      <div className="apertura">
+        <Tablero fen={fen} ultima={ultima} orientacion={ajustes.color === 'azar' ? a.de : ajustes.color} />
+        <div>
+          <p><b>{jugadas}</b></p>
+          <p>{a.resumen}</p>
+        </div>
+      </div>
+      <p className="tenue">
+        {ajustes.color === 'azar' ? `A veces jugarás ${a.la} y a veces la jugará el rival.` : mia ? `Tú juegas ${a.la}.` : `El rival siempre juega ${a.la}.`}
+      </p>
     </>
   )
 }

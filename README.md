@@ -14,6 +14,11 @@ internet después de la primera carga y no necesita cuenta.
 
 - **Pausa en errores graves.** Avisa de que hay un problema sin decir cuál es la solución. Se puede desactivar
   para jugar sin interrupciones.
+- **Practicar aperturas.** Eliges una de diez y el rival la sigue siempre. El maestro explica la idea de cada
+  jugada y avisa si te sales de la línea.
+- **Repasar tus partidas reales.** Trae tus partidas de Chess.com o de un archivo PGN, busca tus errores graves y
+  te pone otra vez en esas posiciones. Lo que fallas vuelve al día siguiente; lo que aciertas, cada vez más tarde.
+- **Jugar desde cualquier posición** de una partida analizada.
 - **Pistas en tres pasos.** Qué mirar, qué pieza mover y, solo al final, cuál es la jugada.
 - **Dos intentos por turno.** Después compara tu jugada con la mejor en el tablero.
 - **Comentarios opcionales** en cada jugada, escritos con reglas fijas.
@@ -50,9 +55,9 @@ secuencia y reconoce que no tiene una explicación en palabras.
 
 Nada de esto está disponible todavía:
 
-1. Analizar partidas jugadas fuera de la aplicación, repasar tus jugadas débiles con repetición espaciada y sincronizar entre dispositivos.
-2. Entrenar aperturas con el maestro.
-3. Importar partidas de Chess.com con un botón y medir tu avance.
+1. Sincronizar entre dispositivos.
+2. Medir tu avance con tus partidas reales.
+3. Calibrar el rival con las partidas analizadas.
 
 ## Usarla en el iPhone
 

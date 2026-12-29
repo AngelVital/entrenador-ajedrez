@@ -1,3 +1,4 @@
+import { Chess } from 'chess.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PartidaGuardada } from '../datos'
 import { analizarPartida, evaluarJugadas, incorporarAnalisis, type JugadaAnalizada } from '../nucleo/analisis'
@@ -12,9 +13,10 @@ import { INICIAL, secuencia } from './textos'
 
 const signo = (j?: JugadaAnalizada) => (!j ? '' : j.perdida >= ERROR_GRAVE ? '??' : j.perdida >= ERROR_MENOR ? '?' : '')
 
-export function PantallaAnalisis({ partida, obtenerMotor, alGuardar, alSalir }: {
+export function PantallaAnalisis({ partida, obtenerMotor, alGuardar, alSalir, jugarDesde }: {
   partida: PartidaGuardada; obtenerMotor: () => Motor
   alGuardar: (id: string, d: DatosPartida) => void; alSalir: (p: PartidaGuardada) => void
+  jugarDesde: (color: 'w' | 'b', jugadas: string[]) => void
 }) {
   const [datos, setDatos] = useState(partida.datos)
   const [fallo, setFallo] = useState(false)
@@ -62,8 +64,10 @@ export function PantallaAnalisis({ partida, obtenerMotor, alGuardar, alSalir }: 
   }, [n])
 
   const j = n > 0 ? jugadas[n - 1] : undefined
-  const errores = jugadas.flatMap((x, i) => (x.color === datos.color && x.perdida >= ERROR_MENOR ? [i + 1] : []))
+  const errores = jugadas.flatMap((x, i) => (i >= (datos.desde ?? 0) && x.color === datos.color && x.perdida >= ERROR_MENOR ? [i + 1] : []))
   const siguiente = errores.find((i) => i > n) ?? errores[0]
+  const aqui = j && j.perdida > BUENA && j.mejor.length > 0 ? n - 1 : n
+  const terminada = useMemo(() => new Chess(pasos[aqui].fen).isGameOver(), [pasos, aqui])
   const mala = j && j.perdida > BUENA && j.mejor.length > 0
 
   return (
@@ -92,6 +96,7 @@ export function PantallaAnalisis({ partida, obtenerMotor, alGuardar, alSalir }: 
               Siguiente error mío
             </button>
           </div>
+          <button type="button" disabled={terminada} onClick={() => jugarDesde(datos.color, datos.jugadas.slice(0, aqui))}>Jugar desde aquí</button>
           {!completo && (fallo
             ? <p role="alert">Stockfish dejó de responder. Vuelve a abrir la aplicación para continuar el análisis.</p>
             : <label className="progreso">Analizando {posiciones.length} de {total + 1} posiciones<progress max={total + 1} value={posiciones.length} /></label>)}

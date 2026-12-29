@@ -2,6 +2,7 @@ import { Chess, type Color, type Move } from 'chess.js'
 import { BUENA, ERROR_GRAVE, ERROR_MENOR, probabilidad } from './evaluacion'
 import { comentarJugada, explicarAmenaza, explicarError, fenDeAmenaza, jugar, pistaGeneral, type Motivo } from './explicacion'
 import type { PosicionAnalizada } from './analisis'
+import { buscarApertura, situar, type Nodo } from './aperturas'
 import type { Linea, Motor } from './motor'
 import { enEspanol, NOMBRE } from './piezas'
 import { jugadaDelRival } from './rival'
@@ -39,6 +40,10 @@ export interface DatosPartida {
   resultado: Resultado | null
   /** Evaluación de cada posición, si se analizó al terminar. Puede estar a medias. */
   analisis?: PosicionAnalizada[]
+  /** Apertura que se practica. El rival la sigue mientras tú también. */
+  apertura?: string
+  /** Jugadas ya puestas al empezar, cuando se parte de una posición de otra partida. */
+  desde?: number
 }
 
 export interface Pista {
@@ -68,6 +73,8 @@ const INTENTOS = 2
 const MS_TURNO = 2500
 const MS_REVISAR = 1500
 const MS_CONFIRMAR = 2500
+
+const SIN_REVISAR = 'Esta jugada pasó sin revisión.'
 
 const puntosDe = (l: Linea) => probabilidad(l.cp)
 
@@ -150,6 +157,13 @@ export class Partida {
     return null
   }
 
+  /** Dónde está la partida dentro de la apertura elegida, o null si no hay o ya se salió. */
+  private lugar(): Nodo | null {
+    const a = buscarApertura(this.datos.apertura)
+    const n = a && situar(a, this.juego.history())
+    return n?.hijos.size ? n : null
+  }
+
   private async siguienteTurno() {
     const resultado = this.terminada()
     if (resultado) {
@@ -171,18 +185,24 @@ export class Partida {
   private turnoRival() {
     return this.intentar(async () => {
       this.poner({ fase: 'rival', pausa: null, pista: null })
+      const linea = [...(this.lugar()?.hijos.keys() ?? [])]
+      const azar = this.opciones.azar ?? Math.random
+      const san = linea[Math.floor(azar() * linea.length)]
+      const deLinea = san && this.juego.moves({ verbose: true }).find((m) => m.san === san)?.lan
       const [uci] = await Promise.all([
         // Un segundo intento cubre el caso de que iOS haya cerrado Stockfish.
-        jugadaDelRival(this.motor, this.juego, this.datos.nivel, this.opciones.azar)
+        deLinea || jugadaDelRival(this.motor, this.juego, this.datos.nivel, this.opciones.azar)
           .catch(() => jugadaDelRival(this.motor, this.juego, this.datos.nivel, this.opciones.azar)),
         new Promise((ok) => setTimeout(ok, this.opciones.pausaRival ?? 500)),
       ])
       if (this.cerrada || this.datos.resultado) return
+      const antes = this.lugar()
       const m = this.mover(uci)
       this.guardar({ jugadas: [...this.datos.jugadas, uci] })
-      this.poner({ comentarioRival: null })
+      const idea = deLinea ? antes?.hijos.get(m.san)?.idea : null
+      this.poner({ comentarioRival: idea ? `${enEspanol(m.san)}: ${idea}` : null })
       await this.siguienteTurno()
-      if (this.datos.comentarios && !this.datos.resultado) void this.comentarRival(m)
+      if (!deLinea && this.datos.comentarios && !this.datos.resultado) void this.comentarRival(m)
     })
   }
 
@@ -210,8 +230,15 @@ export class Partida {
     if (this.vista.fase !== 'pensando') return Promise.resolve()
     return this.intentar(async () => {
       const fen = this.juego.fen()
+      const lugar = this.lugar()
+      if (lugar) {
+        const m = this.mover(uci)
+        const sigue = lugar.hijos.get(m.san)
+        if (sigue) return this.confirmar(uci, this.comentarLinea(m, sigue), true)
+        this.juego.undo()
+      }
       const revisa = this.datos.pausas || this.datos.comentarios
-      const analisis = revisa ? this.analisisDelTurno() : null
+      const analisis = revisa || lugar ? this.analisisDelTurno() : null
       const m = this.mover(uci)
       if (!analisis) {
         this.poner({ pista: null, comentarioTuyo: null, comentarioRival: null })
@@ -222,8 +249,9 @@ export class Partida {
       const hecha = await analisis.then((l) => this.revisar(fen, m, l)).catch((e) => { console.error(e); return null })
       if (this.cerrada || this.datos.resultado || numero !== this.revisionActual) return
       // Si Stockfish falla, la jugada pasa sin revisar. La partida nunca se queda esperando al maestro.
-      if (!hecha) return this.confirmar(uci, '', true)
+      if (!hecha) return this.confirmar(uci, SIN_REVISAR, true)
       const { revision, esLaMejor } = hecha
+      if (lugar) return this.salirDeLinea(m, revision, lugar)
       if (revision.perdida >= ERROR_GRAVE && this.datos.pausas) {
         this.intentos++
         // Queda para el repaso aunque después la corrija.
@@ -237,6 +265,46 @@ export class Partida {
     })
   }
 
+  private comentarLinea(m: Move, sigue: Nodo): string {
+    if (this.intentos) this.marcarCorregidas(m.before)
+    const partes = [`${enEspanol(m.san)}${sigue.idea ? `: ${sigue.idea}` : ' sigue la línea.'}`]
+    if (!sigue.hijos.size) partes.push(`Completaste la línea${sigue.variante ? ` (${sigue.variante})` : ''}. La partida sigue contra el rival.`)
+    return partes.join(' ')
+  }
+
+  /**
+   * Jugada fuera de la apertura. Se avisa si impide llegar a ella o si es peor que la línea; una buena
+   * alternativa posterior se acepta y la partida sigue por su cuenta.
+   */
+  private async salirDeLinea(m: Move, r: Revision, lugar: Nodo) {
+    const { la } = buscarApertura(this.datos.apertura)!
+    const [san] = lugar.hijos.keys()
+    const linea = [...lugar.hijos].map(([s]) => enEspanol(s)).join(' o ')
+    const mia = enEspanol(m.san)
+    const texto = `La línea sigue con ${linea}.${lugar.hijos.get(san)!.idea ? ` ${lugar.hijos.get(san)!.idea}` : ''}`
+    const grave = r.perdida >= ERROR_GRAVE
+    if (!this.datos.pausas || (!lugar.base && r.perdida <= BUENA)) {
+      if (r.perdida >= ERROR_MENOR) this.guardar({ revisiones: [...this.datos.revisiones, r] })
+      const juicio = r.perdida <= BUENA ? 'es una buena jugada, aunque se sale de' : grave ? 'es un error grave y se sale de' : 'se sale de'
+      return this.confirmar(m.lan, `${mia} ${juicio} ${la}. ${texto}`, true)
+    }
+    this.intentos++
+    const jugadaDeLinea = new Chess(r.fen).move(san).lan
+    const revision: Revision = {
+      ...r,
+      mejor: r.mejor[0] === jugadaDeLinea ? r.mejor : [jugadaDeLinea],
+      motivo: {
+        tipo: 'apertura',
+        texto: grave && r.motivo ? `${r.motivo.texto} ${texto}` : texto,
+        pista: lugar.base ? `Recuerda las jugadas que definen ${la}.` : `Piensa cómo sigue ${la} en esta posición.`,
+      },
+    }
+    // Las jugadas malas quedan para el repaso; una alternativa sana no es un fallo.
+    if (r.perdida > BUENA) this.guardar({ revisiones: [...this.datos.revisiones, revision] })
+    const agotada = this.intentos >= INTENTOS
+    this.poner({ fase: 'pausa', pausa: { ...revision, agotada, respuestaVisible: agotada } })
+  }
+
   private marcarCorregidas(fen: string) {
     this.guardar({ revisiones: this.datos.revisiones.map((r) => (r.fen === fen ? { ...r, corregida: true } : r)) })
   }
@@ -246,7 +314,7 @@ export class Partida {
     const uci = this.vista.ultima
     if (this.vista.fase !== 'revisando' || !uci) return
     this.revisionActual++
-    await this.intentar(() => this.confirmar(uci, '', true))
+    await this.intentar(() => this.confirmar(uci, SIN_REVISAR, true))
   }
 
   /** Después de un fallo, vuelve a intentar el turno en curso. */
@@ -256,9 +324,9 @@ export class Partida {
     void this.siguienteTurno()
   }
 
-  private async confirmar(uci: string, comentario: string, sinRevisar = false) {
+  private async confirmar(uci: string, comentario: string, siempre = false) {
     this.guardar({ jugadas: [...this.datos.jugadas, uci] })
-    this.poner({ comentarioTuyo: sinRevisar ? 'Esta jugada pasó sin revisión.' : this.datos.comentarios ? comentario : null })
+    this.poner({ comentarioTuyo: siempre || this.datos.comentarios ? comentario : null })
     await this.siguienteTurno()
   }
 
@@ -326,15 +394,18 @@ export class Partida {
     await this.intentar(async () => {
       const fen = this.juego.fen()
       const paso = Math.min(3, (this.vista.pista?.paso ?? 0) + 1) as 1 | 2 | 3
-      const [mejor] = await this.analisisDelTurno().catch(() => {
-        this.analisis = null
-        return this.analisisDelTurno()
-      })
+      const deLinea = this.lugar()?.hijos.keys().next().value
+      const [mejor] = deLinea
+        ? [{ cp: 0, mate: null, pv: [new Chess(fen).move(deLinea).lan] }]
+        : await this.analisisDelTurno().catch(() => {
+            this.analisis = null
+            return this.analisisDelTurno()
+          })
       if (this.juego.fen() !== fen || this.vista.fase !== 'pensando') return
       const m = jugar(fen, mejor.pv[0])!.jugada
       const pista: Pista =
         paso === 1
-          ? { paso, texto: enPausa?.motivo?.pista ?? pistaGeneral(fen, mejor), casillas: [], flecha: null }
+          ? { paso, texto: enPausa?.motivo?.pista ?? (deLinea ? 'Todavía estás en la apertura: recuerda la línea.' : pistaGeneral(fen, mejor)), casillas: [], flecha: null }
           : paso === 2
             ? { paso, texto: `Mueve tu ${NOMBRE[m.piece]} de ${m.from}.`, casillas: [m.from], flecha: null }
             : { paso, texto: `La jugada es ${enEspanol(m.san)}.`, casillas: [m.from, m.to], flecha: m.lan }
@@ -362,8 +433,10 @@ export class Partida {
   }
 }
 
-export const partidaNueva = (color: Color, nivel: number, comentarios: boolean, pausas = true): DatosPartida => ({
-  color, nivel, comentarios, pausas, jugadas: [], revisiones: [], pistas: 0, resultado: null,
+export const partidaNueva = (
+  color: Color, nivel: number, comentarios: boolean, pausas = true, extra: Pick<DatosPartida, 'apertura' | 'desde'> & { jugadas?: string[] } = {},
+): DatosPartida => ({
+  color, nivel, comentarios, pausas, jugadas: [], revisiones: [], pistas: 0, resultado: null, ...extra,
 })
 
 /** De uno a tres momentos para el resumen, uno por posición y del más caro al más barato. */
@@ -378,6 +451,8 @@ export function momentosClave(d: DatosPartida): Revision[] {
 
 /** Ajuste del nivel del rival. Ganar con ayuda sube menos. */
 export function nuevoNivel(nivel: number, d: DatosPartida): number {
+  // Empezar desde una posición ajena no dice nada de tu nivel.
+  if (d.desde) return nivel
   const p = d.resultado?.puntos
   if (p === undefined || p === 0.5) return nivel
   if (p === 0) return Math.max(400, nivel - 40)

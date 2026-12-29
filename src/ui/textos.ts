@@ -9,7 +9,10 @@ const MOTIVO: Record<Resultado['motivo'], string> = {
   mate: 'por jaque mate', abandono: 'por abandono', ahogado: 'por rey ahogado',
   repeticion: 'por repetición', material: 'por falta de material', cincuenta: 'por la regla de 50 jugadas',
 }
-const PUNTOS = { 0: 'Derrota', 0.5: 'Tablas', 1: 'Victoria' } as const
+export const PUNTOS = { 0: 'Derrota', 0.5: 'Tablas', 1: 'Victoria' } as const
+
+const DIA = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', year: 'numeric' })
+export const fechaCorta = (iso: string) => DIA.format(new Date(iso))
 
 export const resultadoCorto = (r: Resultado) => PUNTOS[r.puntos]
 export const resultadoLargo = (r: Resultado) => `${PUNTOS[r.puntos]} ${MOTIVO[r.motivo]}`

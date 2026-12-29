@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { Ajustes, PartidaGuardada } from '../datos'
 import type { Motor } from '../nucleo/motor'
+import { buscarApertura } from '../nucleo/aperturas'
 import { Partida, type DatosPartida, type Vista } from '../nucleo/partida'
 import { enEspanol } from '../nucleo/piezas'
 import { Cabecera, Interruptor } from './controles'
@@ -47,7 +48,7 @@ export function PantallaPartida({ partida, obtenerMotor, ajustes, cambiar, alGua
     ? { fen: pausa.fen, ultima: null, flechas: [{ uci: pausa.uci, tipo: 'mala' as const }, { uci: pausa.mejor[0], tipo: 'mejor' as const }] }
     : {
         fen: vista.fen, ultima: vista.ultima,
-        flechas: pausa?.respuestaVisible && pausa.respuesta[0]
+        flechas: pausa?.respuestaVisible && pausa.motivo?.tipo !== 'apertura' && pausa.respuesta[0]
           ? [{ uci: pausa.respuesta[0], tipo: 'mala' as const }]
           : pista?.flecha ? [{ uci: pista.flecha, tipo: 'mejor' as const }] : [],
       }
@@ -55,7 +56,7 @@ export function PantallaPartida({ partida, obtenerMotor, ajustes, cambiar, alGua
   return (
     <>
       <Cabecera
-        titulo={`Rival de ${datos.nivel}`} atras={alSalir}
+        titulo={buscarApertura(datos.apertura)?.nombre ?? `Rival de ${datos.nivel}`} atras={alSalir}
         accion={<button type="button" className="plano" onClick={() => { setConfirma(false); menu.current?.showModal() }}>Opciones</button>}
       />
       <main className="partida">
@@ -71,7 +72,7 @@ export function PantallaPartida({ partida, obtenerMotor, ajustes, cambiar, alGua
               <>
                 <button type="button" className="principal" onClick={() => juego.repetir()}>Pensar otra vez</button>
                 <button type="button" onClick={() => void juego.pedirPista()}>Dame una pista</button>
-                {!pausa.respuestaVisible && <button type="button" onClick={() => juego.verRespuesta()}>Ver qué pasa</button>}
+                {!pausa.respuestaVisible && <button type="button" onClick={() => juego.verRespuesta()}>{pausa.motivo?.tipo === 'apertura' ? 'Ver la línea' : 'Ver qué pasa'}</button>}
                 <button type="button" onClick={() => void juego.mantener()}>Mantener jugada</button>
               </>
             )}
@@ -124,6 +125,13 @@ function Mensaje({ vista: { fase, datos, pausa, pista, comentarioTuyo, comentari
   if (fase === 'fin') return <p><b>{resultadoLargo(datos.resultado!)}.</b></p>
   if (fase === 'fallo') return <p><b>Stockfish dejó de responder.</b> La partida está guardada.</p>
   if (fase === 'pausa' && pausa) {
+    if (pausa.motivo?.tipo === 'apertura') {
+      const la = buscarApertura(datos.apertura)?.la ?? 'la línea'
+      const grave = pausa.perdida >= 20
+      return pausa.agotada || pausa.respuestaVisible
+        ? <p><b>{enEspanol(pausa.san)} {grave ? 'es un error grave y se' : 'se'} sale de {la}.</b> {pausa.motivo.texto}</p>
+        : <p><b>Espera: {enEspanol(pausa.san)} {grave ? 'es un error grave' : `se sale de ${la}`}.</b> ¿Recuerdas cómo sigue?</p>
+    }
     if (pausa.agotada)
       return <p><b>{enEspanol(pausa.san)} también es un error grave.</b> {pausa.motivo?.texto ?? SIN_PALABRAS} La flecha azul marca la mejor jugada.</p>
     if (pausa.respuestaVisible)
