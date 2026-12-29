@@ -1,3 +1,4 @@
+import type { Estado } from '../nucleo/motor'
 import { Chess } from 'chess.js'
 import type { Resultado } from '../nucleo/partida'
 import { enEspanol } from '../nucleo/piezas'
@@ -28,4 +29,10 @@ export function secuencia(fen: string, pv: string[]) {
     }
   }
   return pasos
+}
+
+/** Qué está esperando Stockfish, o null si ya está listo o falló. */
+export function esperaDelMotor({ fase, avance }: Estado): string | null {
+  if (fase === 'descargando') return `Descargando Stockfish: ${avance ? Math.floor((avance.hechos / avance.total) * 100) : 0} %`
+  return fase === 'arrancando' ? 'Stockfish está arrancando…' : null
 }

@@ -72,7 +72,7 @@ export function PantallaInicio({ ajustes, partidas, cambiar, empezar, sinConexio
             </ul>
           </section>
         )}
-        {sinConexion && <p className="pie">Todo está descargado. Ya puedes jugar sin internet.</p>}
+        {sinConexion && <p className="pie">Ya puedes jugar sin internet.</p>}
       </main>
     </>
   )

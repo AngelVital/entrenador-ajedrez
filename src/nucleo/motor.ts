@@ -22,15 +22,25 @@ export interface Limites {
   ms?: number
 }
 
+export interface Avance {
+  hechos: number
+  total: number
+}
+
 /** Una forma de arrancar Stockfish y cuánto se espera a que responda. */
 export interface Arranque {
   nombre: string
+  /** Descarga lo necesario, sin límite de tiempo. Dice si quedó guardado para usarlo sin conexión. */
+  preparar?: (alAvanzar: (a: Avance) => void) => Promise<boolean>
   abrir: () => Transporte
   espera: number
 }
 
 export interface Estado {
-  fase: 'arrancando' | 'listo' | 'fallo'
+  fase: 'descargando' | 'arrancando' | 'listo' | 'fallo'
+  avance: Avance | null
+  /** null mientras no se sepa. */
+  guardado: boolean | null
   /** Cuál de los arranques se está usando. */
   nombre: string
   /** Lo que tardó en arrancar, en milisegundos. */
@@ -50,7 +60,7 @@ export class Motor {
   private oyente: (linea: string) => void = () => {}
   private alCaer: (e: Error) => void = () => {}
   private oyentes = new Set<() => void>()
-  private estado: Estado = { fase: 'arrancando', nombre: '', arranque: null, velocidad: null, problema: null }
+  private estado: Estado = { fase: 'arrancando', avance: null, guardado: null, nombre: '', arranque: null, velocidad: null, problema: null }
 
   /** `margen` es lo que se espera, pasado el tope de tiempo, antes de dar a Stockfish por colgado. */
   constructor(private arranques: Arranque[], private margen = 3000) {
@@ -62,6 +72,10 @@ export class Motor {
     return () => void this.oyentes.delete(f)
   }
   leer = () => this.estado
+  /** Vuelve a intentarlo si había fallado. */
+  reintentar = () => {
+    if (this.estado.fase === 'fallo') this.abrir().catch(() => {})
+  }
 
   private poner(cambio: Partial<Estado>) {
     this.estado = { ...this.estado, ...cambio }
@@ -77,7 +91,17 @@ export class Motor {
   }
 
   private async probar(): Promise<Transporte> {
-    for (const { nombre, abrir, espera } of this.arranques) {
+    for (const { nombre, preparar, abrir, espera } of this.arranques) {
+      if (preparar) {
+        this.poner({ fase: 'descargando', nombre, avance: null })
+        try {
+          this.poner({ guardado: await preparar((avance) => this.poner({ avance })) })
+        } catch (e) {
+          // Sin conexión no sirve de nada probar otra versión, que también hay que descargar.
+          this.poner({ fase: 'fallo', guardado: false, problema: `descarga: ${(e as Error).message}` })
+          throw e
+        }
+      }
       const inicio = Date.now()
       this.poner({ fase: 'arrancando', nombre })
       try {
@@ -159,29 +183,3 @@ export class Motor {
     this.transporte?.cerrar()
   }
 }
-
-function enWorker(archivo: string): Transporte {
-  const w = new Worker(`${import.meta.env.BASE_URL}motor/${archivo}`)
-  let recibir: (linea: string) => void = () => {}
-  let fallar: (motivo: string) => void = () => {}
-  w.onmessage = (e) => {
-    const l = String(e.data)
-    // Lo añade scripts/copiar-motor.mjs.
-    if (l.startsWith('fallo: ')) fallar(l.slice(7))
-    else recibir(l)
-  }
-  w.onerror = (e) => { e.preventDefault(); fallar(e.message || 'error al cargar') }
-  return {
-    enviar: (c) => w.postMessage(c),
-    alRecibir: (f) => { recibir = f },
-    alFallar: (f) => { fallar = f },
-    cerrar: () => w.terminate(),
-  }
-}
-
-export const motorDelNavegador = () =>
-  new Motor([
-    { nombre: 'normal', abrir: () => enWorker('stockfish-19-lite-single.js'), espera: 12_000 },
-    // Sin WebAssembly. Es más lento, pero arranca donde el otro no puede.
-    { nombre: 'compatible', abrir: () => enWorker('stockfish-19-asm.js'), espera: 25_000 },
-  ])

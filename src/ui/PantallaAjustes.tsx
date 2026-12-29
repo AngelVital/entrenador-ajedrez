@@ -4,6 +4,7 @@ import type { Motor } from '../nucleo/motor'
 import { Cabecera } from './controles'
 import { ElegirTema } from './ElegirTema'
 import { Tablero } from './Tablero'
+import { esperaDelMotor } from './textos'
 
 const segundos = new Intl.NumberFormat('es', { maximumFractionDigits: 1 })
 const EJEMPLO = 'r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4'
@@ -67,7 +68,7 @@ export function PantallaAjustes({ motor, ajustes, cambiar, alSalir, alRestaurar 
           <h2>Stockfish</h2>
           <p>
             {estado.fase === 'listo' ? `Funciona, en modo ${estado.nombre}. Arrancó en ${segundos.format(estado.arranque! / 1000)} s.`
-              : estado.fase === 'arrancando' ? 'Está arrancando.' : 'No pudo arrancar en este dispositivo.'}
+              : esperaDelMotor(estado) ?? 'No funciona todavía.'}
             {estado.velocidad && ` Calcula ${Math.round(estado.velocidad / 1000)} mil posiciones por segundo.`}
           </p>
           {estado.problema && <p className="tenue">Último problema: {estado.problema}</p>}

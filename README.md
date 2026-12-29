@@ -90,5 +90,5 @@ Cada cambio en `main` se prueba y se publica en GitHub Pages.
 ## Licencia
 
 GPL 3 o posterior. Incluye [Stockfish.js](https://github.com/nmrugg/stockfish.js) (GPL 3), con la memoria
-reservada reducida por `scripts/copiar-motor.mjs` para que arranque en iPhone, piezas de
+reservada reducida y dividido en partes por `scripts/copiar-motor.mjs` para que arranque en iPhone, piezas de
 Colin M.L. Burnett (GPL 2 o posterior) y la tipografía Rubik (OFL 1.1).

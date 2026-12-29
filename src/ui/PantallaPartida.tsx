@@ -6,7 +6,7 @@ import { enEspanol } from '../nucleo/piezas'
 import { Cabecera, Interruptor } from './controles'
 import { ElegirTema } from './ElegirTema'
 import { Tablero } from './Tablero'
-import { INICIAL, resultadoLargo, secuencia } from './textos'
+import { esperaDelMotor, INICIAL, resultadoLargo, secuencia } from './textos'
 
 interface Props {
   partida: PartidaGuardada
@@ -65,7 +65,7 @@ export function PantallaPartida({ partida, obtenerMotor, ajustes, cambiar, alGua
         />
         <div className="lado">
           <ol className="tira" ref={tira} hidden={fase === 'pausa'} aria-label="Jugadas">{jugadas.map((j, i) => <li key={i}>{j.texto}</li>)}</ol>
-          <div className={`maestro ${fase === 'pausa' ? 'alerta' : ''}`} aria-live="polite"><Mensaje vista={vista} arrancando={estado.fase === 'arrancando'} /></div>
+          <div className={`maestro ${fase === 'pausa' ? 'alerta' : ''}`} aria-live="polite"><Mensaje vista={vista} espera={esperaDelMotor(estado)} /></div>
           <div className="acciones">
             {fase === 'pausa' && pausa && !pausa.agotada && (
               <>
@@ -120,7 +120,7 @@ export function PantallaPartida({ partida, obtenerMotor, ajustes, cambiar, alGua
 
 const SIN_PALABRAS = 'No tengo una explicación en palabras. Mira la jugada en el tablero.'
 
-function Mensaje({ vista: { fase, datos, pausa, pista, comentarioTuyo, comentarioRival }, arrancando }: { vista: Vista; arrancando: boolean }) {
+function Mensaje({ vista: { fase, datos, pausa, pista, comentarioTuyo, comentarioRival }, espera }: { vista: Vista; espera: string | null }) {
   if (fase === 'fin') return <p><b>{resultadoLargo(datos.resultado!)}.</b></p>
   if (fase === 'fallo') return <p><b>Stockfish dejó de responder.</b> La partida está guardada.</p>
   if (fase === 'pausa' && pausa) {
@@ -133,7 +133,7 @@ function Mensaje({ vista: { fase, datos, pausa, pista, comentarioTuyo, comentari
   if (pista) return <p><b>Pista {pista.paso} de 3.</b> {pista.texto}</p>
   if (comentarioTuyo || comentarioRival)
     return <>{comentarioTuyo && <p>{comentarioTuyo}</p>}{comentarioRival && <p>{comentarioRival}</p>}</>
-  if (arrancando && (fase === 'revisando' || fase === 'rival')) return <p className="tenue">Stockfish está arrancando. La primera vez puede tardar unos segundos.</p>
+  if (espera && (fase === 'revisando' || fase === 'rival')) return <p className="tenue">{espera}</p>
   if (fase === 'revisando') return <p className="tenue">El maestro revisa tu jugada…</p>
   if (fase === 'rival') return <p className="tenue">El rival está pensando…</p>
   return <p className="tenue">Te toca, con {datos.color === 'w' ? 'blancas' : 'negras'}.</p>

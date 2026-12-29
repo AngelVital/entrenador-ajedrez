@@ -2,3 +2,4 @@ node_modules
 dist
 public/motor
 *.pgn
+src/motor-archivos.json

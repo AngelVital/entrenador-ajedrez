@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { guardarAjustes, guardarPartida, leerAjustes, leerPartidas, type Ajustes, type PartidaGuardada } from '../datos'
-import { motorDelNavegador, type Motor } from '../nucleo/motor'
+import type { Motor } from '../nucleo/motor'
 import { nuevoNivel, partidaNueva, type DatosPartida } from '../nucleo/partida'
 import { EstadoStockfish } from './EstadoStockfish'
 import { PantallaAjustes } from './PantallaAjustes'
+import { motorDelNavegador } from './motorDelNavegador'
 import { PantallaAnalisis } from './PantallaAnalisis'
 import { PantallaInicio } from './PantallaInicio'
 import { PantallaPartida } from './PantallaPartida'
@@ -17,9 +18,8 @@ export function App() {
   const [partidas, setPartidas] = useState<PartidaGuardada[]>([])
   const [pantalla, setPantalla] = useState<Pantalla>({ tipo: 'inicio' })
   const [aviso, setAviso] = useState<string | null>(null)
-  const [errorDeRegistro, setErrorDeRegistro] = useState<string | null>(null)
   const motor = useRef<Motor | null>(null)
-  const { offlineReady: [sinConexion], needRefresh: [hayVersion], updateServiceWorker } = useRegisterSW({ onRegisterError: (e: Error) => setErrorDeRegistro(`${e?.name}, ${e?.message}`) })
+  const { offlineReady: [sinConexion], needRefresh: [hayVersion], updateServiceWorker } = useRegisterSW({ immediate: true })
 
   const recargar = useCallback(async () => setPartidas(await leerPartidas()), [])
   useEffect(() => {
@@ -62,7 +62,7 @@ export function App() {
 
   return (
     <div className="app" data-tema={ajustes.tema}>
-      <EstadoStockfish motor={obtenerMotor()} errorDeRegistro={errorDeRegistro} />
+      <EstadoStockfish motor={obtenerMotor()} />
       {aviso && <p className="aviso" role="alert">{aviso} <button type="button" onClick={() => setAviso(null)}>Cerrar</button></p>}
       {pantalla.tipo === 'inicio' && (
         <PantallaInicio

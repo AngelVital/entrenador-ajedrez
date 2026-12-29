@@ -10,12 +10,10 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       workbox: {
-        globPatterns: ['**/*.{js,css,html,wasm,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,png,woff2}'],
+        // Stockfish se guarda aparte, por trozos (src/ui/motorDelNavegador.ts).
         // Solo lo necesario: si falla un archivo, el navegador descarta la descarga entera.
-        globIgnores: ['**/stockfish-19-asm.js', '**/rubik-{arabic,cyrillic,hebrew,extra}*'],
-        // Se guarda desde EstadoStockfish.tsx.
-        runtimeCaching: [{ urlPattern: /stockfish-19-asm\.js$/, handler: 'CacheFirst', options: { cacheName: 'respaldo' } }],
-        maximumFileSizeToCacheInBytes: 5_000_000,
+        globIgnores: ['**/rubik-{arabic,cyrillic,hebrew,extra}*'],
       },
       manifest: {
         name: 'Entrenador de ajedrez',
