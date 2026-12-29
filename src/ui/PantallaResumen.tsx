@@ -4,6 +4,7 @@ import { analisisCompleto } from '../nucleo/analisis'
 import { momentosClave } from '../nucleo/partida'
 import { enEspanol } from '../nucleo/piezas'
 import { Cabecera, Opciones } from './controles'
+import { ExplicarMas } from './ExplicarMas'
 import { Tablero } from './Tablero'
 import { resultadoLargo, secuencia } from './textos'
 
@@ -49,6 +50,7 @@ export function PantallaResumen({ partida: { datos }, alSalir, otra, analizar }:
               </p>
               <p>{m.motivo?.texto ?? 'No tengo una explicación en palabras. Recorre la secuencia para ver qué pasa.'}</p>
             </div>
+            <ExplicarMas fen={m.fen} yo={datos.color} jugada={{ ...m, mostrarMejor: true }} />
             <Opciones
               titulo="Secuencia" valor={linea} alCambiar={(l) => { setLinea(l); setPaso(0) }}
               opciones={[['tuya', 'Tu jugada'], ['mejor', 'La mejor']]}

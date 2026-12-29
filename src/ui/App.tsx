@@ -6,6 +6,7 @@ import {
 } from '../datos'
 import type { Motor } from '../nucleo/motor'
 import { nuevoNivel, partidaNueva, type DatosPartida } from '../nucleo/partida'
+import { pendientes } from '../nucleo/repaso'
 import { EstadoStockfish } from './EstadoStockfish'
 import { PantallaAjustes } from './PantallaAjustes'
 import { motorDelNavegador } from './motorDelNavegador'
@@ -94,6 +95,7 @@ export function App() {
           actualizar={hayVersion ? () => void updateServiceWorker(true) : null}
           abrir={(p) => setPantalla({ tipo: p.datos.resultado ? 'resumen' : 'partida', partida: p })}
           abrirAjustes={() => setPantalla({ tipo: 'ajustes' })}
+          porRepasar={pendientes(posiciones).length}
           repaso={
             <InicioRepaso
               ajustes={ajustes} cambiar={cambiar} reales={reales} posiciones={posiciones} avance={avance} recargar={recargar}

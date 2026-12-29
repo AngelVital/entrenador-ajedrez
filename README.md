@@ -17,7 +17,10 @@ internet después de la primera carga y no necesita cuenta.
 - **Practicar aperturas.** Eliges una de diez y el rival la sigue siempre. El maestro explica la idea de cada
   jugada y avisa si te sales de la línea.
 - **Repasar tus partidas reales.** Trae tus partidas de Chess.com o de un archivo PGN, busca tus errores graves y
-  te pone otra vez en esas posiciones. Lo que fallas vuelve al día siguiente; lo que aciertas, cada vez más tarde.
+  te pone otra vez en esas posiciones para que encuentres la jugada. Lo que fallas sale otra vez al final de la
+  sesión y al día siguiente; lo que aciertas, a los 3, 7 y 21 días.
+- **«Explícame más».** Describe con palabras tu jugada, la mejor, las debilidades de los dos lados y qué buscar,
+  y señala cada idea en el tablero.
 - **Jugar desde cualquier posición** de una partida analizada.
 - **Pistas en tres pasos.** Qué mirar, qué pieza mover y, solo al final, cuál es la jugada.
 - **Dos intentos por turno.** Después compara tu jugada con la mejor en el tablero.
@@ -48,7 +51,7 @@ Este proyecto combina decisiones distintas:
 | Código abierto | Puedes leer y cambiar las reglas del maestro |
 
 **Limitaciones.** Los niveles del rival alejados de 986 son una aproximación. Las explicaciones cubren casos
-concretos, como piezas sin defensa, mates o ataques dobles; en el resto, la aplicación muestra la
+concretos, como piezas sin defensa, clavadas, reyes expuestos o peones débiles; en el resto, la aplicación muestra la
 secuencia y reconoce que no tiene una explicación en palabras.
 
 ## Qué está planeado

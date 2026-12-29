@@ -24,6 +24,26 @@ export function programar(previo: Repaso | null, acierto: boolean, hoy = new Dat
   return { aciertos, proxima: dia(acierto ? f : new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 1)) }
 }
 
+/** Si hoy cuenta: es nueva o ya le llegó su día. */
+export const toca = (r: Repaso | null, hoy = dia()) => !r || (r.proxima !== null && r.proxima <= hoy)
+
+/** Cuántas posiciones vuelven cada día a partir de mañana. */
+export function agenda(posiciones: { repaso: Repaso | null }[], hoy = dia()): [string, number][] {
+  const cuenta = new Map<string, number>()
+  for (const { repaso } of posiciones) if (repaso?.proxima && repaso.proxima > hoy) cuenta.set(repaso.proxima, (cuenta.get(repaso.proxima) ?? 0) + 1)
+  return [...cuenta].sort(([a], [b]) => a.localeCompare(b))
+}
+
+/** Para seguir practicando sin pendientes: primero lo que vuelve antes y al final lo dominado. */
+export const adelantar = <T extends { repaso: Repaso | null }>(posiciones: T[]) =>
+  [...posiciones].sort((a, b) => (a.repaso?.proxima ?? '9').localeCompare(b.repaso?.proxima ?? '9'))
+
+const fechaDe = (d: string) => { const [a, m, x] = d.split('-').map(Number); return new Date(a, m - 1, x) }
+export function cuando(d: string, hoy = dia()): string {
+  const dias = Math.round((fechaDe(d).getTime() - fechaDe(hoy).getTime()) / 86_400_000)
+  return dias <= 0 ? 'hoy' : dias === 1 ? 'mañana' : `en ${dias} días`
+}
+
 /** Primero lo que toca repetir hoy y después lo nuevo, de lo más reciente a lo más antiguo. */
 export function pendientes<T extends { repaso: Repaso | null; fecha: string }>(posiciones: T[], hoy = dia()): T[] {
   const toca = posiciones.filter((p) => p.repaso?.proxima && p.repaso.proxima <= hoy)
@@ -41,6 +61,7 @@ export interface Juicio {
   esLaMejor: boolean
   perdida: number
   mejor: string[]
+  respuesta: string[]
   motivo: Motivo | null
 }
 
@@ -63,7 +84,7 @@ export async function juzgar(motor: Motor, fen: string, uci: string, mejor: Line
   perdida = Math.max(0, Math.round(perdida * 10) / 10)
   const correcta = perdida <= BUENA
   return {
-    uci, san: jugada.san, correcta, esLaMejor, perdida, mejor: mejor.pv,
+    uci, san: jugada.san, correcta, esLaMejor, perdida, mejor: mejor.pv, respuesta: respuesta?.pv ?? [],
     motivo: correcta ? null : explicarError(fen, uci, mejor, respuesta),
   }
 }

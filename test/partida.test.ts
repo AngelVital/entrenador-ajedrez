@@ -118,7 +118,8 @@ describe('explicaciones', () => {
   })
   it('calla cuando ninguna regla aplica', () => {
     const j = new Chess()
-    expect(explicarError(j.fen(), 'a2a3', { cp: 30, mate: null, pv: ['e2e4'] }, { cp: 0, mate: null, pv: ['e7e5', 'e2e4'] })).toBeNull()
+    expect(explicarError(j.fen(), 'a2a3', { cp: 30, mate: null, pv: ['h2h3'] }, { cp: 0, mate: null, pv: ['e7e5', 'e2e4'] })).toBeNull()
+    expect(explicarError(j.fen(), 'a2a3', { cp: 30, mate: null, pv: ['e2e4'] }, null)?.texto).toContain('dejaste pasar e4. Ocupa el centro.')
   })
 })
 

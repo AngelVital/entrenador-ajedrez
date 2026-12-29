@@ -18,6 +18,8 @@ interface Props {
   abrirAjustes: () => void
   /** Contenido del modo Repasar. */
   repaso: ReactNode
+  /** Posiciones que toca repasar hoy. */
+  porRepasar: number
 }
 
 const instalada = () =>
@@ -26,7 +28,7 @@ const esIOS = () => /iPhone|iPad/.test(navigator.userAgent)
 
 const dia = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
-export function PantallaInicio({ ajustes, partidas, cambiar, empezar, sinConexion, actualizar, abrir, abrirAjustes, repaso }: Props) {
+export function PantallaInicio({ ajustes, partidas, cambiar, empezar, sinConexion, actualizar, abrir, abrirAjustes, repaso, porRepasar }: Props) {
   const pendiente = partidas.find((p) => !p.datos.resultado)
   const terminadas = partidas.filter((p) => p.datos.resultado).slice(0, 20)
   return (
@@ -45,7 +47,7 @@ export function PantallaInicio({ ajustes, partidas, cambiar, empezar, sinConexio
         )}
         <Opciones
           titulo="Qué quieres hacer" valor={ajustes.modo} alCambiar={(modo) => cambiar({ modo })}
-          opciones={[['libre', 'Practicar'], ['aperturas', 'Aperturas'], ['repaso', 'Repasar']]}
+          opciones={[['libre', 'Practicar'], ['aperturas', 'Aperturas'], ['repaso', porRepasar ? `Repasar (${porRepasar})` : 'Repasar']]}
         />
         {ajustes.modo === 'repaso' ? repaso : <section aria-labelledby="nueva">
           <h2 id="nueva">{ajustes.modo === 'aperturas' ? 'Practicar una apertura' : 'Nueva partida con el maestro'}</h2>

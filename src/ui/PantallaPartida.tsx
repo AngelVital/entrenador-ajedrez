@@ -3,9 +3,11 @@ import type { Ajustes, PartidaGuardada } from '../datos'
 import type { Motor } from '../nucleo/motor'
 import { buscarApertura } from '../nucleo/aperturas'
 import { Partida, type DatosPartida, type Vista } from '../nucleo/partida'
+import { sinSolucion } from '../nucleo/explicacion'
 import { enEspanol } from '../nucleo/piezas'
 import { Cabecera, Interruptor } from './controles'
 import { ElegirTema } from './ElegirTema'
+import { ExplicarMas } from './ExplicarMas'
 import { Tablero } from './Tablero'
 import { esperaDelMotor, INICIAL, resultadoLargo, secuencia } from './textos'
 
@@ -85,6 +87,10 @@ export function PantallaPartida({ partida, obtenerMotor, ajustes, cambiar, alGua
             {fase === 'pensando' && (!pista || pista.paso < 3) && (
               <button type="button" onClick={() => void juego.pedirPista()}>{pista ? 'Otra pista' : 'Dame una pista'}</button>
             )}
+            {fase === 'pensando' && <ExplicarMas fen={vista.fen} yo={datos.color} />}
+            {fase === 'pausa' && pausa && (pausa.agotada || pausa.respuestaVisible) && (
+              <ExplicarMas fen={pausa.fen} yo={datos.color} jugada={{ ...pausa, mostrarMejor: pausa.agotada }} />
+            )}
             {fase === 'fin' && (
               <button type="button" className="principal" onClick={() => alTerminar({ ...partida, datos })}>Ver el resumen</button>
             )}
@@ -135,7 +141,7 @@ function Mensaje({ vista: { fase, datos, pausa, pista, comentarioTuyo, comentari
     if (pausa.agotada)
       return <p><b>{enEspanol(pausa.san)} también es un error grave.</b> {pausa.motivo?.texto ?? SIN_PALABRAS} La flecha azul marca la mejor jugada.</p>
     if (pausa.respuestaVisible)
-      return <p><b>Esto es lo que falla.</b> {pausa.motivo?.texto ?? SIN_PALABRAS}</p>
+      return <p><b>Esto es lo que falla.</b> {pausa.motivo ? sinSolucion(pausa.motivo, pausa.fen, pausa.mejor) : SIN_PALABRAS}</p>
     return <p><b>Espera: {enEspanol(pausa.san)} es un error grave.</b> El rival todavía no ha respondido. ¿Qué se te escapó?</p>
   }
   if (pista) return <p><b>Pista {pista.paso} de 3.</b> {pista.texto}</p>

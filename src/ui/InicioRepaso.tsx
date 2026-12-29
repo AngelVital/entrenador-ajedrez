@@ -1,11 +1,13 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { guardarReales, type Ajustes, type PosicionGuardada, type RealGuardada } from '../datos'
 import { ErrorAlImportar, leerPgn, traerDeChessCom, type PartidaReal } from '../nucleo/importar'
-import { DOMINADA, pendientes } from '../nucleo/repaso'
+import { adelantar, agenda, cuando, DOMINADA, pendientes } from '../nucleo/repaso'
 import { fechaCorta, PUNTOS } from './textos'
 import type { AvanceAnalisis } from './useAnalizador'
 
 const POR_VEZ = 20
+/** Posiciones por sesión: pocas y a menudo funciona mejor que muchas de golpe. */
+const SESION = 10
 
 export function InicioRepaso({ ajustes, cambiar, reales, posiciones, avance, recargar, repasar, abrirReal }: {
   ajustes: Ajustes; cambiar: (c: Partial<Ajustes>) => void
@@ -17,6 +19,7 @@ export function InicioRepaso({ ajustes, cambiar, reales, posiciones, avance, rec
   const [ocupado, setOcupado] = useState(false)
   const archivo = useRef<HTMLInputElement>(null)
   const cola = useMemo(() => pendientes(posiciones), [posiciones])
+  const dias = useMemo(() => agenda(posiciones), [posiciones])
   const dominadas = posiciones.filter((p) => (p.repaso?.aciertos ?? 0) >= DOMINADA).length
 
   const importar = async (obtener: (conocidas: Set<string>) => Promise<PartidaReal[]>) => {
@@ -49,9 +52,20 @@ export function InicioRepaso({ ajustes, cambiar, reales, posiciones, avance, rec
             {cola.length === 0 ? 'No tienes posiciones pendientes hoy.' : cola.length === 1 ? 'Tienes 1 posición pendiente.' : `Tienes ${cola.length} posiciones pendientes.`}
             {dominadas > 0 && ` Dominas ${dominadas}.`}
           </p>
-          <button type="button" className="principal ancho" onClick={() => repasar(cola.length ? cola : posiciones)}>
-            {cola.length ? 'Repasar posiciones' : 'Repasar de todas formas'}
+          <button type="button" className="principal ancho" onClick={() => repasar((cola.length ? cola : adelantar(posiciones)).slice(0, SESION))}>
+            {cola.length > SESION ? `Repasar ${SESION} ahora` : cola.length ? 'Repasar ahora' : 'Repasar de todas formas'}
           </button>
+          {dias.length > 0 && (
+            <>
+              <h2>Próximos repasos</h2>
+              <ul className="agenda">
+                {dias.slice(0, 5).map(([d, n]) => (
+                  <li key={d}><span>{cuando(d).replace(/^./, (c) => c.toUpperCase())}</span><span>{n === 1 ? '1 posición' : `${n} posiciones`}</span></li>
+                ))}
+              </ul>
+            </>
+          )}
+          <p className="tenue">Encuentra la jugada antes de ver la respuesta. Si aciertas, la posición vuelve a los 3, 7 y 21 días. Si fallas, vuelve mañana.</p>
         </section>
       )}
       {posiciones.length === 0 && (

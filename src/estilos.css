@@ -120,9 +120,9 @@ input[type='range'] { width: 100%; height: 44px; margin: 0; accent-color: var(--
 .maestro { background: var(--panel); border-radius: 8px; padding: 12px 14px; min-height: 84px; display: grid; gap: 8px; align-content: center }
 .maestro.alerta { background: var(--acento); color: #fff }
 .maestro b { font-weight: 600 }
-.acciones button { padding-inline: 8px }
+.acciones > button { padding-inline: 8px }
 .acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto }
-.acciones .principal, .acciones button:nth-child(even):last-child, .acciones button:only-child { grid-column: 1 / -1 }
+.acciones > .principal, .acciones > .principal:first-child ~ button:nth-of-type(even):last-of-type, .acciones > button:only-of-type { grid-column: 1 / -1 }
 .previa { max-width: 320px; width: 100%; margin: 0 auto }
 
 .hoja { border: 0; padding: 0; width: 100%; max-width: 480px; margin: auto auto 0; border-radius: 16px 16px 0 0; background: var(--fondo); color: var(--tinta) }
@@ -155,3 +155,13 @@ input[type='range'] { width: 100%; height: 44px; margin: 0; accent-color: var(--
 .leyenda { font-size: 14px; color: var(--tenue); display: flex; align-items: center; gap: 6px }
 .leyenda span { width: 10px; height: 10px; border-radius: 50%; background: var(--acento) }
 .analisis .acciones { margin-top: 0 }
+
+.explicacion h3 { margin: 0 0 4px; font-size: 1rem; font-weight: 600 }
+.explicacion .fija { position: sticky; top: 0; z-index: 1; background: var(--fondo); margin: -20px -16px 0; padding: 12px 16px; display: grid; gap: 8px; border-bottom: 1px solid var(--linea) }
+.explicacion .fija .tablero { width: min(100%, 34dvh); margin: 0 auto }
+.explicacion .titulo { display: flex; justify-content: space-between; align-items: center }
+.explicacion ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px }
+.explicacion li button { width: 100%; min-height: 44px; text-align: left; border: 0; border-radius: 8px; padding: 8px 12px; background: none; color: inherit; line-height: 1.4 }
+.explicacion li button[aria-pressed='true'] { background: var(--panel) }
+.agenda { list-style: none; margin: 0; padding: 0 }
+.agenda li { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--linea) }

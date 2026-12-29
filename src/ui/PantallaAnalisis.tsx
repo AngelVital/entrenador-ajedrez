@@ -8,6 +8,7 @@ import type { DatosPartida } from '../nucleo/partida'
 import { enEspanol } from '../nucleo/piezas'
 import { Cabecera } from './controles'
 import { Grafica } from './Grafica'
+import { ExplicarMas } from './ExplicarMas'
 import { Tablero } from './Tablero'
 import { INICIAL, secuencia } from './textos'
 
@@ -89,6 +90,9 @@ export function PantallaAnalisis({ partida, obtenerMotor, alGuardar, alSalir, ju
             ))}
           </ol>
           <div className="maestro" aria-live="polite"><Comentario j={j} n={n} mia={j?.color === datos.color} errores={errores.length} completo={completo} /></div>
+          {j && (j.color === datos.color
+            ? <ExplicarMas fen={j.fen} yo={datos.color} jugada={{ ...j, mostrarMejor: true }} />
+            : !new Chess(pasos[n].fen).isGameOver() && <ExplicarMas fen={pasos[n].fen} yo={datos.color} />)}
           <div className="acciones">
             <button type="button" disabled={n === 0} onClick={() => setN(n - 1)}>Atrás</button>
             <button type="button" disabled={n === total} onClick={() => setN(n + 1)}>Adelante</button>
